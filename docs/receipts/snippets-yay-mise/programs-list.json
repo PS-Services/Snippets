@@ -1,0 +1,9 @@
+{
+  "timestampUtc": "2026-10-06T22:13:49.6170191Z",
+  "command": "pwsh -NoProfile -NonInteractive -File ./tests/ProgramsList.Tests.ps1",
+  "exitCode": 0,
+  "sourceHash": "20056B124967CF646C1D9B674271F03F3DD1A175603AFBEC191C663459EE3610",
+  "output": [
+    "PASS: apps list, real repos dispatch, all update providers, filtering, disabled/missing states, and failures on 7.6.6"
+  ]
+}

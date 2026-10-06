@@ -1,0 +1,11 @@
+{
+  "timestampUtc": "2026-10-06T22:15:00.9248716Z",
+  "command": "Import SnippetsManager; literal yy list -Raw; literal ms list -Raw",
+  "mutations": false,
+  "exitCode": 0,
+  "sourceHash": "20056B124967CF646C1D9B674271F03F3DD1A175603AFBEC191C663459EE3610",
+  "output": [
+    "PASS: native yy list returned 1084 parsed installed entries",
+    "PASS: native ms list returned 8 parsed installed entries"
+  ]
+}

@@ -199,20 +199,6 @@ class PackageManager {
                 }
             }
 
-            $type = [ResultItem]
-            $firstItem = GetFirstItem -OfType $type -Enum $resultItems
-
-            if ($Install -and $firstItem) {
-                $arguments = $firstItem.Command.Split(' ')
-
-                if ($this.UseSudo) {
-                    & sudo $this.Install $arguments
-                }
-                else {
-                    & $this.Install $arguments
-                }
-            }
-
             if (($AllRepos.IsPresent -and -not $AllRepos -and -not $Raw) -or
             (-not $AllRepos.IsPresent -and -not $Raw)) {
                 if ($Verbose) {
@@ -363,6 +349,13 @@ class PackageManager {
             @())
     }
 
+    # Install through the selected manager, retaining its executable and policy.
+    # Adapters may preserve additional options from their selected search result.
+    [Object]InstallResult([ResultItem]$Item, [switch]$Global, [bool]$Verbose, [Object[]]$OtherParameters) {
+        return $this.Invoke('install', $Item.ID, '', '', $false, $false, $true,
+            $false, $Global, $Verbose, $false, $OtherParameters)
+    }
+
     <#
         .Description
         The `Invoke` method _should not_ be overwridden in each `PackageManager` sub-class.
@@ -385,7 +378,7 @@ class PackageManager {
         $itemName = $Name
         $itemCommand = $Command
 
-        if ($Name -eq '' -and -not($Command -imatch 'list|upgrade')) {
+        if ($Name -eq '' -and -not($Command -imatch '^(list|upgrade|update)$')) {
             $itemName = $Command
             $itemCommand = 'search'
         }
@@ -487,46 +480,40 @@ class PackageManager {
 
         $params = $this.AddParameters($itemCommand, $Global, $params)
 
-        if ($Exact) {
-            $Raw = $true
-        }
-
-        $results = $this.Execute($itemCommand, $params, $Install, $AllRepos, $Raw, $Describe, $Global, $Verbose, $Sudo)
+        $executeRaw = $Raw -or $Exact -or $Install
+        $results = $this.Execute($itemCommand, $params, $Install, $AllRepos, $executeRaw, $Describe, $Global, $Verbose, $Sudo)
 
         if (-not $results) {
             return "`n[$($this.Executable)] No results.`n"
         }
 
-        if (-not $Exact) {
+        # A failed search must retain its diagnostic and must never install.
+        if ($this.ExitCode -ne 0) {
             return $results
         }
 
-        if (-not $AllRepos) {
-            if ($Install) {
-                $params = $this.AddParameters($Command, $Global, @($this.Install, $itemName))
-                switch ($this.UseSudo) {
-          ($true) {
-                        $results = & sudo $this.Command.Source $params 2>&1
-                    }
-                    default {
-                        $results = & $this.Command.Source $params 2>&1
-                    }
-                }
+        if ($Exact) {
+            $results = @($results | Where-Object ID -EQ $itemName)
+            if (-not $results) {
+                return "`n[$($this.Executable)] No results.`n"
+            }
+        }
 
-                return $results
-            }
-            else {
-                if ($Verbose) {
-                    return ($results | Where-Object ID -EQ $itemName | Format-Table -Property Repo, Command, Line )
-                }
-                else {
-                    return ($results | Where-Object ID -EQ $itemName | Format-Table -Property Repo, Command )
-                }
+        # Aggregate searches defer installation until all managers are searched.
+        if ($Install -and -not $AllRepos) {
+            $firstItem = GetFirstItem -OfType ([ResultItem]) -Enum $results
+            if ($firstItem) {
+                return $this.InstallResult($firstItem, $Global, $Verbose, $OtherParameters)
             }
         }
-        else {
-            return $results | Where-Object ID -EQ $itemName
+
+        if ($Exact -and -not $AllRepos -and -not $Raw) {
+            if ($Verbose) {
+                return ($results | Format-Table -Property Repo, Command, Line)
+            }
+            return ($results | Format-Table -Property Repo, Command)
         }
+        return $results
     }
 }
 
@@ -715,6 +702,220 @@ class SnapManager : PackageManager {
     }
 }
 
+class PacmanManager : PackageManager {
+    PacmanManager() : base(
+        'pacman', 'pacman', '-Ss', '-S',
+        '-Syu', '-Sy', '-Q', '-R', '-Si', $true
+    ) {
+    }
+
+    [Object[]]AddParameters([string]$Command, [Switch]$Global, [Object[]]$params) {
+        $result = [List[object]]::new()
+        $result.Add('--color')
+        $result.Add('never')
+
+        foreach ($param in $params) {
+            if (-not [string]::IsNullOrWhiteSpace([string]$param)) {
+                $result.Add([string]$param)
+            }
+        }
+
+        if ($Command -imatch 'install|upgrade|update|uninstall|remove') {
+            $result.Add('--noconfirm')
+        }
+
+        return $result.ToArray()
+    }
+
+    [Object]Execute(
+        [string]$Command,
+        [Object[]]$params,
+        [switch]$Install = $false,
+        [switch]$AllRepos = $false,
+        [switch]$Raw = $false,
+        [switch]$Describe = $false,
+        [switch]$Global = $false,
+        [bool]$Verbose = $false,
+        [bool]$Sudo = $false) {
+        $toExecute = $this.Command.Source
+
+        if ($Sudo) {
+            $params = @($toExecute) + $params
+            $toExecute = 'sudo'
+        }
+
+        Write-Verbose "[$($this.Name)] & $toExecute $params" -Verbose:$Verbose
+        $executeResults = & $toExecute $params 2>&1
+        $this.ExitCode = $LASTEXITCODE
+
+        $lines = [List[string]]::new()
+        foreach ($entry in @($executeResults)) {
+            if ($null -eq $entry) { continue }
+            $text = "$entry".TrimEnd()
+            if ($text) { $lines.Add($text) }
+        }
+
+        if ($this.ExitCode -ne 0) {
+            $message = [string]::Join("`n", $lines)
+            if ($this.ExitCode -eq 1 -and (
+                    [string]::IsNullOrWhiteSpace($message) -or $message -match 'not found')) {
+                return $null
+            }
+
+            if ($message) {
+                return $message
+            }
+
+            throw "``$toExecute $params`` resulted in error (exit code: $($this.ExitCode))"
+        }
+
+        return $this.ParseResults(
+            $lines.ToArray(), $Command, $Install, $AllRepos, $Raw, $Describe, $Global, $Verbose)
+    }
+
+    [ResultItem]ParseResultItem([string]$Line, [string]$Command, [Switch]$Global) {
+        # extra/flatpak 1:1.18.2-1 [installed]
+        # extra/attica 6.29.0-1 (kf6) [installed]
+        # pacman 7.1.0.r9.g54d9411-2
+        $regex = $null
+        switch -regex ($Command) {
+            'search|find' {
+                $regex = [Regex]::new('^([A-Za-z0-9][A-Za-z0-9._+-]*)/([A-Za-z0-9][A-Za-z0-9._+-]*)\s+(\S+)(?:\s+.*)?$')
+            }
+            'list' {
+                $regex = [Regex]::new('^([A-Za-z0-9][A-Za-z0-9._+-]*)\s+(\S+)$')
+            }
+        }
+
+        if ($regex -and $regex.IsMatch($line)) {
+            $match = $regex.Match($line)
+            $id = $match.Groups[1].Value.Trim()
+            $ver = $match.Groups[2].Value.Trim()
+            if ($Command -imatch 'search|find') {
+                $id = $match.Groups[2].Value.Trim()
+                $ver = $match.Groups[3].Value.Trim()
+            }
+
+            $inst = ''
+            switch -regex ($Command) {
+                'search|find' {
+                    $inst = "-S --noconfirm $id"
+                }
+                'list' {
+                    $inst = "-R --noconfirm $id"
+                }
+            }
+
+            $repo = $this.Executable
+            if ($this.UseSudo) { $repo = "sudo $repo" }
+            return [ResultItem]::new(
+                $repo, $id, $ver, $id, $inst, $null, $this, $Line
+            )
+        }
+
+        return $null
+    }
+}
+
+class YayManager : PacmanManager {
+    YayManager() : base() {
+        $this.Name = 'yay'
+        $this.Executable = 'yay'
+        # AUR builds must run as the user; yay invokes sudo for pacman itself.
+        $this.UseSudo = $false
+        $this.Command = Get-Command $this.Executable -CommandType Application, ExternalScript -ErrorAction SilentlyContinue
+        $this.IsPresent = [bool]$this.Command
+        $this.IsScript = $this.IsPresent -and $this.Command.Source.EndsWith('.ps1')
+    }
+}
+
+class MiseManager : PackageManager {
+    [string]$ListedTool = ''
+
+    MiseManager() : base(
+        'mise', 'mise', 'search', 'install',
+        'upgrade', 'upgrade', @('ls', '--installed', '--json'), 'uninstall', 'tool', $false
+    ) {
+    }
+
+    [Object[]]AddParameters([string]$Command, [Switch]$Global, [Object[]]$params) {
+        $result = @($params | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) })
+        if ($Command -eq 'list') {
+            # A single-tool JSON query omits the tool name from its result.
+            $this.ListedTool = ''
+            if ($result.Count -gt 3 -and $result[3] -notlike '-*') { $this.ListedTool = $result[3] }
+        }
+        if ($Command -imatch '^(search|find)$') { $result += '--no-header' }
+        if ($Global) {
+            if ($Command -eq 'install') {
+                $result[0] = 'use'
+                $result += '--global'
+            } elseif ($Command -eq 'list') {
+                $result += '--global'
+            }
+        }
+        return $result
+    }
+
+    [Object]ParseResults(
+        [Object[]]$executeResults,
+        [string]$Command,
+        [switch]$Install = $false,
+        [switch]$AllRepos = $false,
+        [switch]$Raw = $false,
+        [switch]$Describe = $false,
+        [switch]$Global = $false,
+        [bool]$Verbose = $false) {
+        if ($Command -eq 'list') {
+            # Unfiltered JSON maps tool names to arrays; a single-tool query
+            # returns only that tool's version array.
+            # Flatten it before using the shared result formatting/filtering path.
+            $lines = [List[object]]::new()
+            foreach ($inventory in $executeResults) {
+                if ($this.ListedTool -and $inventory.installed -eq $true -and $inventory.version) {
+                    $lines.Add("$($this.ListedTool) $($inventory.version)")
+                    continue
+                }
+                foreach ($tool in $inventory.PSObject.Properties) {
+                    foreach ($version in $tool.Value) {
+                        if ($version.installed -eq $true -and $version.version) {
+                            $lines.Add("$($tool.Name) $($version.version)")
+                        }
+                    }
+                }
+            }
+            $executeResults = $lines.ToArray()
+        }
+        return ([PackageManager]$this).ParseResults(
+            $executeResults, $Command, $Install, $AllRepos, $Raw, $Describe, $Global, $Verbose)
+    }
+
+    [ResultItem]ParseResultItem([string]$Line, [string]$Command, [Switch]$Global) {
+        $text = [Regex]::Replace($Line, '\x1B\[[0-?]*[ -/]*[@-~]', '')
+        $match = [Regex]::Match($text, '^([A-Za-z0-9][A-Za-z0-9._+:/@-]*)(?:\s+(.*))?$')
+        if (-not $match.Success) { return $null }
+        $id = $match.Groups[1].Value
+        $details = $match.Groups[2].Value.Trim()
+        $version = ''
+        $description = ''
+        $inst = ''
+        switch -regex ($Command) {
+            '^(search|find)$' {
+                $description = $details
+                $inst = "install $id"
+                if ($Global) { $inst = "use --global $id" }
+            }
+            '^list$' {
+                if (-not $details -or $details -match '\s') { return $null }
+                $version = $details
+                $inst = "uninstall $id@$version"
+            }
+            default { return $null }
+        }
+        return [ResultItem]::new($this.Name, $id, $version, $id, $inst, $description, $this, $Line)
+    }
+}
+
 class WinGetManager : PackageManager {
     [string]$Store = 'winget'
     [switch]$InteractiveParameter = $false
@@ -725,6 +926,18 @@ class WinGetManager : PackageManager {
     ) {
         $this.Store = $s
         $this.InteractiveParameter = $i
+    }
+
+    [Object]InstallResult([ResultItem]$Item, [switch]$Global, [bool]$Verbose, [Object[]]$OtherParameters) {
+        $options = @()
+        if ($Item.Version -and $Item.Version -ne 'Unknown') { $options += @('--version', $Item.Version) }
+        if ($this.InteractiveParameter) { $options += '-i' }
+        $selectedStore = $this.Store
+        if ($Item.Version -eq 'Unknown') { $selectedStore = 'msstore' }
+        if ($selectedStore) { $options += @('-s', $selectedStore) }
+        if ($OtherParameters) { $options += $OtherParameters }
+        return $this.Invoke('install', $Item.ID, '', $this.Store, $false, $false, $true,
+            $false, $Global, $Verbose, $false, $options)
     }
 
     [ResultItem]ParseResultItem([string]$Line, [string]$Command, [Switch]$Global) {
@@ -804,6 +1017,16 @@ class ScoopManager : PackageManager {
         'upgrade', 'update', 'list', 'uninstall', 'info', $false
     ) {
         $this.Store = $s
+    }
+
+    [Object]InstallResult([ResultItem]$Item, [switch]$Global, [bool]$Verbose, [Object[]]$OtherParameters) {
+        $selectedName = $Item.ID
+        if ($Item.Version) { $selectedName = "$selectedName@$($Item.Version)" }
+        $options = @()
+        if ($this.Store) { $options += @('-bucket', $this.Store) }
+        if ($OtherParameters) { $options += $OtherParameters }
+        return $this.Invoke('install', $selectedName, '', $this.Store, $false, $false, $true,
+            $false, $Global, $Verbose, $false, $options)
     }
 
     [ResultItem]ParseResultItem([string]$Line, [string]$Command, [Switch]$Global) {
@@ -1393,6 +1616,83 @@ function GetFirstItem([TypeInfo]$OfType, [IEnumerable]$Enum) {
     return $item
 }
 
+function New-PackageManager {
+    param(
+        [string]$Code,
+        [string]$Store = $null,
+        [switch]$Interactive
+    )
+
+    switch -regex ($Code) {
+        '^ap$' { return [AptManager]::new() }
+        '^zy$' { return [ZypperManager]::new() }
+        '^br$' { return [HomebrewManager]::new() }
+        '^sn$' { return [SnapManager]::new() }
+        '^pm$' { return [PacmanManager]::new() }
+        '^yy$' { return [YayManager]::new() }
+        '^ms$' { return [MiseManager]::new() }
+        '^wg$' { return [WinGetManager]::new($Store, $Interactive) }
+        '^scp$' { return [ScoopManager]::new($Store) }
+        '^ch$' { return [ChocoManager]::new() }
+        '^np$' { return [NpmManager]::new() }
+        '^ng$' { return [NugetManager]::new() }
+        '^dn$' { return [DotnetManager]::new() }
+        '^dt$' { return [DotnetToolManager]::new() }
+        '^pp$' { return [PipManager]::new() }
+        '^pps$' { return [PipSearchManager]::new() }
+        '^psg$' { return [PSGalleryManager]::new() }
+        default { return $null }
+    }
+}
+
+function Test-PackageManagerPresent {
+    param(
+        [string]$Code,
+        [string]$Store = $null,
+        [switch]$Interactive
+    )
+
+    $manager = New-PackageManager -Code $Code -Store $Store -Interactive:$Interactive
+    return [bool]($manager -and $manager.IsPresent)
+}
+
+function Register-SnippetsRepoAlias {
+    param(
+        [Parameter(Mandatory)][string]$Name,
+        [Parameter(Mandatory)][string]$Description,
+        [string]$Store = $null,
+        [switch]$Interactive
+    )
+
+    $existing = Get-Alias -Name $Name -ErrorAction SilentlyContinue
+    if (-not (Test-PackageManagerPresent -Code $Name -Store $Store -Interactive:$Interactive)) {
+        if ($existing -and $existing.Description.StartsWith('Snippets: [repos]')) {
+            Remove-Alias -Name $Name -Scope Global -ErrorAction SilentlyContinue
+        }
+
+        Write-Verbose "Skipping [$Name]; package manager is not installed." -Verbose:$Verbose
+        return
+    }
+
+    Set-Alias -Verbose:$Verbose -Scope Global -Description $Description -Name $Name -Value Invoke-Any -Force -PassThru
+}
+
+function Add-InstalledRepoResults {
+    param(
+        [System.Collections.Generic.List[Object]]$Target,
+        $Results
+    )
+
+    if ($null -eq $Results) { return }
+
+    if ($Results -is [ResultItem[]] -or $Results -is [Object[]]) {
+        $Target.AddRange($Results)
+        return
+    }
+
+    $Target.Add($Results)
+}
+
 function Invoke-Any {
     [CmdletBinding(PositionalBinding = $True)]
     param(
@@ -1416,57 +1716,12 @@ function Invoke-Any {
         $alias = $managerCode
     }
     else {
-        $alias = $MyInvocation.Line.Split(' ')[0]
+        $alias = $MyInvocation.InvocationName
     }
 
-    [PackageManager]$manager = $null
-
-    Switch -regex ($alias) {
-        ('ap') {
-            $manager = [AptManager]::new()
-        }
-        ('zy') {
-            $manager = [ZypperManager]::new()
-        }
-    ('br') {
-            $manager = [HomebrewManager]::new()
-        }
-    ('sn') {
-            $manager = [SnapManager]::new()
-        }
-    ('wg') {
-            $manager = [WinGetManager]::new($Store, $Interactive)
-        }
-    ('scp') {
-            $manager = [ScoopManager]::new($Store)
-        }
-    ('ch') {
-            $manager = [ChocoManager]::new()
-        }
-    ('np') {
-            $manager = [NpmManager]::new()
-        }
-    ('ng') {
-            $manager = [NugetManager]::new()
-        }
-    ('dn') {
-            $manager = [DotnetManager]::new()
-        }
-    ('dt') {
-            $manager = [DotnetToolManager]::new()
-        }
-    ('pp') {
-            $manager = [PipManager]::new()
-        }
-    ('pps') {
-            $manager = [PipSearchManager]::new()
-        }
-    ('psg') {
-            $manager = [PSGalleryManager]::new()
-        }
-        default {
-            throw "``$alias`` is not a known package manager."
-        }
+    $manager = New-PackageManager -Code $alias -Store $Store -Interactive:$Interactive
+    if (-not $manager) {
+        throw "``$alias`` is not a known package manager."
     }
 
     if ($manager.IsPresent) {
@@ -1488,19 +1743,20 @@ function Invoke-Any {
         $results
     }
     else {
-        Write-Information "$($this.Name) is not a command."
+        Write-Information "$($manager.Name) is not installed."
     }
 }
 
 Export-ModuleMember -Function Invoke-Any
 
-Set-Alias -Verbose:$Verbose -Scope Global -Description 'Snippets: [repos] PIP' -Name pp -Value Invoke-Any -PassThru
-Set-Alias -Verbose:$Verbose -Scope Global -Description 'Snippets: [repos] PIP-Search' -Name pps -Value Invoke-Any -PassThru
-Set-Alias -Verbose:$Verbose -Scope Global -Description 'Snippets: [repos] NPM' -Name np -Value Invoke-Any -PassThru
-Set-Alias -Verbose:$Verbose -Scope Global -Description 'Snippets: [repos] NuGet' -Name ng -Value Invoke-Any -PassThru
-Set-Alias -Verbose:$Verbose -Scope Global -Description 'Snippets: [repos] Dotnet' -Name dn -Value Invoke-Any -PassThru
-Set-Alias -Verbose:$Verbose -Scope Global -Description 'Snippets: [repos] Dotnet Tool' -Name dt -Value Invoke-Any -PassThru
-Set-Alias -Verbose:$Verbose -Scope Global -Description 'Snippets: [repos] PSGallery' -Name psg -Value Invoke-Any -PassThru
+Register-SnippetsRepoAlias -Name pp -Description 'Snippets: [repos] PIP'
+Register-SnippetsRepoAlias -Name pps -Description 'Snippets: [repos] PIP-Search'
+Register-SnippetsRepoAlias -Name np -Description 'Snippets: [repos] NPM'
+Register-SnippetsRepoAlias -Name ng -Description 'Snippets: [repos] NuGet'
+Register-SnippetsRepoAlias -Name dn -Description 'Snippets: [repos] Dotnet'
+Register-SnippetsRepoAlias -Name dt -Description 'Snippets: [repos] Dotnet Tool'
+Register-SnippetsRepoAlias -Name psg -Description 'Snippets: [repos] PSGallery'
+Register-SnippetsRepoAlias -Name ms -Description 'Snippets: [repos] mise'
 
 if ($env:IsWindows -eq 'false') {
     if ($IsLinux) {
@@ -1525,7 +1781,7 @@ if ($env:IsWindows -eq 'false') {
                 [Switch]$Global = $false
             )
 
-            if ($Name -eq '' -and -not($Command -imatch 'list|upgrade')) {
+            if ($Name -eq '' -and -not($Command -imatch '^(list|upgrade|update)$')) {
                 $Name = $Command
                 $Command = 'search'
             }
@@ -1534,51 +1790,17 @@ if ($env:IsWindows -eq 'false') {
                 $Raw = $Install
             }
 
-            $results = @()
-            if ($IsLinux) {
-                $aptResults = Invoke-Any $Command $Name -AllRepos -Raw:$Raw -Describe:$Describe -Exact:$Exact -Install:$Install -Global:$Global -managerCode 'ap'
-                $zypperResults = Invoke-Any $Command $Name -AllRepos -Raw:$Raw -Describe:$Describe -Exact:$Exact -Install:$Install -Global:$Global -managerCode 'zy'
-                $snapResults = Invoke-Any $Command $Name -Subcommand $Subcommand -AllRepos -Raw:$Raw -Describe:$Describe -Exact:$Exact -Install:$Install -Global:$Global -managerCode 'sn'
-            }
-            $brewResults = Invoke-Any $Command $Name -Subcommand $Subcommand -AllRepos -Raw:$Raw -Describe:$Describe -Exact:$Exact -Install:$Install -Global:$Global -managerCode 'br'
-            $psgResults = Invoke-Any $Command $Name -AllRepos -Raw:$Raw -Describe:$Describe -Exact:$Exact -Install:$Install -Global:$Global -managerCode 'psg'
-
             $results = [List[Object]]::new()
+            $managerCodes = @('br', 'ms', 'psg')
             if ($IsLinux) {
-                if ($aptResults -is [ResultItem[]] -or $aptResults -is [Object[]]) {
-                    $results.AddRange($aptResults)
-                }
-                else {
-                    $results.Add($aptResults)
-                }
-
-                if ($zypperResults -is [ResultItem[]] -or $zypperResults -is [Object[]]) {
-                    $results.AddRange($zypperResults)
-                }
-                else {
-                    $results.Add($zypperResults)
-                }
-
-                if ($snapResults -is [ResultItem[]] -or $snapResults -is [Object[]]) {
-                    $results.AddRange($snapResults)
-                }
-                else {
-                    $results.Add($snapResults)
-                }
+                $managerCodes = @('ap', 'zy', 'sn', 'pm', 'yy') + $managerCodes
             }
 
-            if ($brewResults -is [ResultItem[]] -or $brewResults -is [Object[]]) {
-                $results.AddRange($brewResults)
-            }
-            else {
-                $results.Add($brewResults)
-            }
+            foreach ($code in $managerCodes) {
+                if (-not (Test-PackageManagerPresent -Code $code)) { continue }
 
-            if ($psgResults -is [ResultItem[]] -or $psgResults -is [Object[]]) {
-                $results.AddRange($psgResults)
-            }
-            else {
-                $results.Add($psgResults)
+                $managerResults = Invoke-Any $Command $Name -Subcommand $SubCommand -AllRepos -Raw:$Raw -Describe:$Describe -Exact:$Exact -Install:$Install -Global:$Global -managerCode $code
+                Add-InstalledRepoResults -Target $results -Results $managerResults
             }
 
             if ($Command -imatch 'search|list' -and -not $Raw) {
@@ -1603,20 +1825,21 @@ if ($env:IsWindows -eq 'false') {
             $firstItem = GetFirstItem -OfType $type -Enum $results
 
             if ($Install -and $firstItem) {
-                $arguments = $firstItem.Command.Split(' ')
-                & $firstItem.Repo $arguments
+                $firstItem.PackageManager.InstallResult($firstItem, $Global, [bool]$VerboseSwitch, @())
             }
         }
 
         Export-ModuleMember -Function Invoke-AllLinux
 
         if ($IsLinux) {
-            Set-Alias -Verbose:$Verbose -Scope Global -Description 'Snippets: [repos] apt' -Name ap -Value Invoke-Any -PassThru
-            Set-Alias -Verbose:$Verbose -Scope Global -Description 'Snippets: [repos] zypper' -Name zy -Value Invoke-Any -PassThru
-            Set-Alias -Verbose:$Verbose -Scope Global -Description 'Snippets: [repos] snap' -Name sn -Value Invoke-Any -PassThru
+            Register-SnippetsRepoAlias -Name ap -Description 'Snippets: [repos] apt'
+            Register-SnippetsRepoAlias -Name zy -Description 'Snippets: [repos] zypper'
+            Register-SnippetsRepoAlias -Name sn -Description 'Snippets: [repos] snap'
+            Register-SnippetsRepoAlias -Name pm -Description 'Snippets: [repos] pacman'
+            Register-SnippetsRepoAlias -Name yy -Description 'Snippets: [repos] yay'
         }
-        Set-Alias -Verbose:$Verbose -Scope Global -Description 'Snippets: [repos] homebrew' -Name br -Value Invoke-Any -PassThru
-        Set-Alias -Verbose:$Verbose -Scope Global -Description 'Snippets: [repos] All Repos' -Name repos -Value Invoke-AllLinux -PassThru
+        Register-SnippetsRepoAlias -Name br -Description 'Snippets: [repos] homebrew'
+        Set-Alias -Verbose:$Verbose -Scope Global -Description 'Snippets: [repos] All Repos' -Name repos -Value Invoke-AllLinux -Force -PassThru
 
         return 'Repos aliases configured.'
     }
@@ -1653,44 +1876,17 @@ else {
                 Import-Module (Join-Path $PSScriptRoot 'SnippetsPrograms.psm1') -ErrorAction Stop -Verbose:$false
                 return SnippetsPrograms\Get-SnippetsRepositoryUpdates -Source $Source -Name $Name
             }
-            if ($Name -eq '' -and -not($Command -imatch 'list|upgrade')) {
+            if ($Name -eq '' -and -not($Command -imatch '^(list|upgrade|update)$')) {
                 $Name = $Command
                 $Command = 'search'
             }
 
-            $results = @()
-            $wingetResults = Invoke-Any $Command $Name -Store $Store -Interactive:$Interactive -AllRepos -Raw:$Raw -Describe:$Describe -Exact:$Exact -Install:$Install -Global:$Global -managerCode 'wg'
-            $scoopResults = Invoke-Any $Command $Name -Subcommand $Subcommand -AllRepos -Raw:$Raw -Describe:$Describe -Exact:$Exact -Install:$Install -Global:$Global -managerCode 'scp'
-            $chocoResults += Invoke-Any $Command $Name -Subcommand $Subcommand -AllRepos -Raw:$Raw -Describe:$Describe -Exact:$Exact -Install:$Install -Global:$Global -managerCode 'ch'
-            $psgResults = Invoke-Any $Command $Name -AllRepos -Raw:$Raw -Describe:$Describe -Exact:$Exact -Install:$Install -Global:$Global -managerCode 'psg'
-
             $results = [List[Object]]::new()
-            if ($wingetResults -is [ResultItem[]] -or $wingetResults -is [Object[]]) {
-                $results.AddRange($wingetResults)
-            }
-            else {
-                $results.Add($wingetResults)
-            }
+            foreach ($code in @('wg', 'scp', 'ch', 'ms', 'psg')) {
+                if (-not (Test-PackageManagerPresent -Code $code -Store $Store -Interactive:$Interactive)) { continue }
 
-            if ($scoopResults -is [ResultItem[]] -or $scoopResults -is [Object[]]) {
-                $results.AddRange($scoopResults)
-            }
-            else {
-                $results.Add($scoopResults)
-            }
-
-            if ($chocoResults -is [ResultItem[]] -or $chocoResults -is [Object[]]) {
-                $results.AddRange($chocoResults)
-            }
-            else {
-                $results.Add($chocoResults)
-            }
-
-            if ($psgResults -is [ResultItem[]] -or $psgResults -is [Object[]]) {
-                $results.AddRange($psgResults)
-            }
-            else {
-                $results.Add($psgResults)
+                $managerResults = Invoke-Any $Command $Name -Subcommand $SubCommand -Store $Store -Interactive:$Interactive -AllRepos -Raw:$Raw -Describe:$Describe -Exact:$Exact -Install:$Install -Global:$Global -managerCode $code
+                Add-InstalledRepoResults -Target $results -Results $managerResults
             }
 
             if ($Command -imatch 'search|list' -and -not $Raw) {
@@ -1715,17 +1911,16 @@ else {
             $firstItem = GetFirstItem -OfType $type -Enum $results
 
             if ($Install -and $firstItem) {
-                $arguments = $firstItem.Command.Split(' ')
-                & $firstItem.Repo $arguments
+                $firstItem.PackageManager.InstallResult($firstItem, $Global, [bool]$VerboseSwitch, @())
             }
         }
 
         Export-ModuleMember -Function Invoke-All
 
-        Set-Alias -Verbose:$Verbose -Scope Global -Description 'Snippets: [repos] WinGet' -Name wg -Value Invoke-Any -PassThru
-        Set-Alias -Verbose:$Verbose -Scope Global -Description 'Snippets: [repos] Scoop' -Name scp -Value Invoke-Any -PassThru
-        Set-Alias -Verbose:$Verbose -Scope Global -Description 'Snippets: [repos] Chocolatey' -Name ch -Value Invoke-Any -PassThru
-        Set-Alias -Verbose:$Verbose -Scope Global -Description 'Snippets: [repos] All Repos' -Name repos -Value Invoke-All -PassThru
+        Register-SnippetsRepoAlias -Name wg -Description 'Snippets: [repos] WinGet'
+        Register-SnippetsRepoAlias -Name scp -Description 'Snippets: [repos] Scoop'
+        Register-SnippetsRepoAlias -Name ch -Description 'Snippets: [repos] Chocolatey'
+        Set-Alias -Verbose:$Verbose -Scope Global -Description 'Snippets: [repos] All Repos' -Name repos -Value Invoke-All -Force -PassThru
 
         return 'Repos aliases configured.'
     }

@@ -1,0 +1,6 @@
+{
+  "exitCode": 0,
+  "utc": "2026-10-06T21:52:28.4730285Z",
+  "output": "PASS: apps list, real repos dispatch, all update providers, filtering, disabled/missing states, and failures on 7.6.6",
+  "command": "pwsh -NoProfile -NonInteractive -File ./tests/ProgramsList.Tests.ps1"
+}

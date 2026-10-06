@@ -445,7 +445,7 @@ Write-Verbose 'PowerShell Ready.' -Verbose:$MasterVerbose
 
 ## Repositories
 
-The unified repository system (`_repos.ps1`) provides a single interface to query and manage packages across multiple package managers.
+The unified repository system (`_repos.ps1`) provides a single interface to query and manage packages across multiple package managers. An alias is registered only when that package manager is installed, and `repos` queries only those managers.
 
 ### Common (All Platforms)
 
@@ -458,6 +458,7 @@ The unified repository system (`_repos.ps1`) provides a single interface to quer
 | `pp` | pip |
 | `pps` | pip-search |
 | `psg` | PSGallery |
+| `ms` | mise |
 
 ### Windows
 
@@ -476,13 +477,39 @@ The unified repository system (`_repos.ps1`) provides a single interface to quer
 | `ap` | apt |
 | `zy` | zypper |
 | `sn` | snap |
+| `pm` | pacman |
+| `yy` | yay (Linux / Arch) |
 | `br` | homebrew |
 
 ### Usage
 
 Each alias accepts a command followed by arguments: `<alias> <command> <package>`
 
-Common commands: `search`, `install`, `uninstall`, `update`, `list`, `show`
+Common commands: `search`, `install`, `uninstall`, `upgrade`, `update`, `list`, `show`
+
+`yy` uses yay's Pacman-compatible commands for official repositories and the AUR.
+It lets yay handle elevation and uses `--noconfirm` for install, upgrade, update,
+and uninstall. `ms` uses mise on any platform where it is installed. Both managers
+participate in `repos` searches on their supported platforms.
+
+```powershell
+yy search visual-studio-code
+yy install visual-studio-code-bin
+yy list -Raw
+ms search node
+ms install node@22                  # Install without changing mise configuration
+ms install node@22 -Global          # Install and select in global mise configuration
+ms list -Raw                       # One result per installed tool version
+ms upgrade node                    # Upgrade within configured version constraints
+ms uninstall node@22.1.0
+```
+
+For mise, both `update` and `upgrade` run `mise upgrade`; `show` runs `mise tool`.
+`ms list -Global` filters to globally configured installed tools. Backend-qualified
+names such as `npm:@scope/tool` are preserved. See the official
+[mise CLI reference](https://mise.jdx.dev/cli/) and [yay manual](https://jguer.github.io/yay/man.html).
+Run `pwsh -NoProfile -File ./tests/RepoManagers.Tests.ps1` for the mocked regression
+tests; they do not install software.
 
 ```ps
 repos search oh-my-posh

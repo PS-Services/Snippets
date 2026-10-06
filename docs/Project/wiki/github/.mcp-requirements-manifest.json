@@ -1,0 +1,13 @@
+{
+  "schema": "mcp-requirements-wiki/v1",
+  "platform": "github",
+  "generatedAtUtc": "2026-10-06T23:15:39.3317448+00:00",
+  "documents": [
+    "Home.md",
+    "Functional-Requirements.md",
+    "Technical-Requirements.md",
+    "Testing-Requirements.md",
+    "TR-per-FR-Mapping.md",
+    "Requirements-Matrix.md"
+  ]
+}

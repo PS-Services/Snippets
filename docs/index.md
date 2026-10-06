@@ -58,9 +58,9 @@ A cross-platform collection of PowerShell profile tools that provides a unified 
 
 | Platform | Shell | Repository Managers |
 |----------|-------|---------------------|
-| Windows | PowerShell 5.1, 7.x | winget, scoop, chocolatey, NuGet, dotnet, NPM, pip, PSGallery |
-| Linux | PowerShell 7.x | apt, zypper, snap, homebrew, NuGet, dotnet, NPM, pip, PSGallery |
-| macOS | PowerShell 7.x | homebrew, NuGet, dotnet, NPM, pip, PSGallery |
+| Windows | PowerShell 5.1, 7.x | winget, scoop, chocolatey, mise, NuGet, dotnet, NPM, pip, PSGallery |
+| Linux | PowerShell 7.x | apt, zypper, snap, pacman, yay, homebrew, mise, NuGet, dotnet, NPM, pip, PSGallery |
+| macOS | PowerShell 7.x | homebrew, mise, NuGet, dotnet, NPM, pip, PSGallery |
 
 ---
 
@@ -444,11 +444,11 @@ Oh-My-Posh uses special glyphs (icons) that require a [Nerd Font](https://www.ne
 
 ## Unified Repository System
 
-The repository system (`SnippetsManager.psm1`) provides a single interface to query and manage packages across 14 package managers. Each manager is accessed via a short alias.
+The repository system (`SnippetsManager.psm1`) provides a single interface to query and manage packages across 17 package managers. Each manager is accessed via a short alias.
 
 ### How It Works
 
-Every alias maps to the `Invoke-Any` function which resolves the alias name to select the appropriate package manager. Commands follow a consistent pattern:
+Every alias maps to the `Invoke-Any` function which resolves the alias name to select the appropriate package manager. An alias is registered only when that package manager is installed, and `repos` queries only those managers. Commands follow a consistent pattern:
 
 ```
 <alias> <command> <package> [options]
@@ -477,6 +477,7 @@ Every alias maps to the `Invoke-Any` function which resolves the alias name to s
 | `pp` | pip | Wraps `pip install` / `pip list` |
 | `pps` | pip-search | Uses `pip_search` for PyPI search (since `pip search` is disabled) |
 | `psg` | PSGallery | Manages PowerShell modules via `PSResourceGet` or `PowerShellGet` |
+| `ms` | mise | Install/manage development tools, including versioned and backend-qualified names. |
 
 ### Windows Aliases
 
@@ -493,7 +494,31 @@ Every alias maps to the `Invoke-Any` function which resolves the alias name to s
 | `ap` | apt | Yes | Adds `-y` parameter as appropriate. |
 | `zy` | zypper | Yes | For openSUSE and SLES systems. |
 | `sn` | snap | Yes | Snap package manager. |
+| `pm` | pacman | Yes | Arch and Omarchy. Adds `--noconfirm` for install, upgrade, update, and uninstall. |
+| `yy` | yay | No | Arch repositories and AUR. Lets yay handle elevation; adds `--noconfirm` for mutations. |
 | `br` | homebrew | No | Available on Linux and macOS. |
+
+### Yay and mise Examples
+
+```powershell
+yy search visual-studio-code
+yy install visual-studio-code-bin
+yy list -Raw
+ms search node
+ms install node@22                  # Install without changing mise configuration
+ms install node@22 -Global          # Install and select globally with mise use --global
+ms list -Raw                       # Show every installed version
+ms list -Global -Raw                # Only globally configured installed tools
+ms upgrade node
+ms uninstall node@22.1.0
+```
+
+Both `ms update` and `ms upgrade` map to `mise upgrade`, which honors configured
+version constraints. `ms show node` maps to `mise tool node`. Backend-qualified
+IDs such as `npm:@scope/tool` remain intact in search and list results. Mise is
+included in `repos` on all platforms; yay is included on Linux. Each is queried
+only when its executable is installed. See the [mise CLI reference](https://mise.jdx.dev/cli/)
+and [yay manual](https://jguer.github.io/yay/man.html).
 
 ### Multi-Repository Search
 
@@ -805,12 +830,15 @@ Get-Alias | Where-Object Description -imatch 'snippet' |
 | `pp` | Repos | pip commands |
 | `pps` | Repos | pip-search commands |
 | `psg` | Repos | PSGallery module commands |
+| `ms` | Repos | mise development tool commands |
 | `wg` | Repos | winget commands (Windows) |
 | `scp` | Repos | scoop commands (Windows) |
 | `ch` | Repos | chocolatey commands (Windows) |
 | `ap` | Repos | apt commands (Linux) |
 | `zy` | Repos | zypper commands (Linux) |
 | `sn` | Repos | snap commands (Linux) |
+| `pm` | Repos | pacman commands (Linux) |
+| `yy` | Repos | yay repository and AUR commands (Linux) |
 | `br` | Repos | homebrew commands (Linux/macOS) |
 
 ---
@@ -841,6 +869,9 @@ Subclasses:
 ├── AptManager             (ap)
 ├── ZypperManager          (zy)
 ├── SnapManager            (sn)
+├── PacmanManager          (pm)
+│   └── YayManager         (yy)
+├── MiseManager            (ms)
 ├── BrewManager            (br)
 ├── NugetManager           (ng)
 ├── DotnetManager          (dn)

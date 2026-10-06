@@ -26,3 +26,10 @@ AGENTS-README-FIRST.yaml
 .mcpServer/
 cache/
 mcp.db
+
+# Generated local MCP state
+/todo-bootstrap.marker
+
+# Keep full local review streams private; publish verdicts and test receipts.
+/docs/receipts/hv/*.request.jsonl
+/docs/receipts/hv/*.response.jsonl

@@ -1,0 +1,12 @@
+{
+  "timestampUtc": "2026-10-06T22:09:06.5842522Z",
+  "command": "Import SnippetsManager; yy list -Raw; ms list -Raw (literal alias invocation)",
+  "probeCorrection": "Initial dynamic call-operator probe was incompatible with alias dispatch and is retained in native-list.initial.json",
+  "mutations": false,
+  "exitCode": 0,
+  "sourceHash": "F85597BE310EE06D8CCB3CF50323E91C89C3E6D64271C78B104446475A409D85",
+  "output": [
+    "PASS: native yy list returned 1084 parsed installed entries",
+    "PASS: native ms list returned 8 parsed installed entries"
+  ]
+}

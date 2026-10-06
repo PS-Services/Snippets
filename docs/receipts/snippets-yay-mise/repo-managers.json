@@ -1,0 +1,32 @@
+{
+  "timestampUtc": "2026-10-06T22:13:50.4682795Z",
+  "command": "pwsh -NoProfile -NonInteractive -File ./tests/RepoManagers.Tests.ps1",
+  "exitCode": 0,
+  "sourceHash": "20056B124967CF646C1D9B674271F03F3DD1A175603AFBEC191C663459EE3610",
+  "output": [
+    "VERBOSE: Skipping [pp]; package manager is not installed.",
+    "VERBOSE: Skipping [pps]; package manager is not installed.",
+    "VERBOSE: Performing the operation \"Set Alias\" on target \"Name: np Value: Invoke-Any\".",
+    "VERBOSE: Skipping [ng]; package manager is not installed.",
+    "VERBOSE: Performing the operation \"Set Alias\" on target \"Name: dn Value: Invoke-Any\".",
+    "VERBOSE: Performing the operation \"Set Alias\" on target \"Name: dt Value: Invoke-Any\".",
+    "VERBOSE: Performing the operation \"Set Alias\" on target \"Name: psg Value: Invoke-Any\".",
+    "VERBOSE: Performing the operation \"Set Alias\" on target \"Name: ms Value: Invoke-Any\".",
+    "VERBOSE: Using Linux Repos",
+    "VERBOSE: Skipping [ap]; package manager is not installed.",
+    "VERBOSE: Skipping [zy]; package manager is not installed.",
+    "VERBOSE: Skipping [sn]; package manager is not installed.",
+    "VERBOSE: Performing the operation \"Set Alias\" on target \"Name: pm Value: Invoke-Any\".",
+    "VERBOSE: Performing the operation \"Set Alias\" on target \"Name: yy Value: Invoke-Any\".",
+    "VERBOSE: Skipping [br]; package manager is not installed.",
+    "VERBOSE: Performing the operation \"Set Alias\" on target \"Name: repos Value: Invoke-AllLinux\".",
+    "VERBOSE: [repos.ps1] Leaving...",
+    "VERBOSE: Performing the operation \"Set Alias\" on target \"Name: yy Value: Invoke-Any\".",
+    "VERBOSE: Performing the operation \"Set Alias\" on target \"Name: ms Value: Invoke-Any\".",
+    "VERBOSE: Skipping [yy]; package manager is not installed.",
+    "VERBOSE: Skipping [ms]; package manager is not installed.",
+    "VERBOSE: Performing the operation \"Set Alias\" on target \"Name: yy Value: Invoke-Any\".",
+    "VERBOSE: Performing the operation \"Set Alias\" on target \"Name: ms Value: Invoke-Any\".",
+    "PASS: yay/mise aliases, command mapping, search/list parsing, versions, failures, and Linux/macOS/Windows repos dispatch on PowerShell 7.6.6"
+  ]
+}

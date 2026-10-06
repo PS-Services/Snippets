@@ -1,0 +1,59 @@
+{
+  "committed": false,
+  "nativePlatformsExecuted": [
+    "Linux PowerShell7.6.6"
+  ],
+  "workspace": "/home/sharpninja/.config/powershell/Snippets",
+  "tests": [
+    "repo-managers.json",
+    "programs-list.json"
+  ],
+  "scope": "yay and mise package manager support; no MCP Server work",
+  "mutatingPackageCommands": "mocked",
+  "utc": "2026-10-06T21:54:20.0299931Z",
+  "syntax": [
+    {
+      "errors": 0,
+      "path": "SnippetsManager.psm1"
+    },
+    {
+      "errors": 0,
+      "path": "_common.ps1"
+    },
+    {
+      "errors": 0,
+      "path": "tests/RepoManagers.Tests.ps1"
+    }
+  ],
+  "simulatedDispatch": [
+    "Linux",
+    "macOS",
+    "Windows"
+  ],
+  "files": [
+    {
+      "path": "SnippetsManager.psm1",
+      "sha256": "F85597BE310EE06D8CCB3CF50323E91C89C3E6D64271C78B104446475A409D85"
+    },
+    {
+      "path": "_common.ps1",
+      "sha256": "EF3B6AE6035D9D47423DC90D0BFE42C3583CE6EEFBD767D3038723AAB413DF17"
+    },
+    {
+      "path": "README.md",
+      "sha256": "A2DA5F5F0744B24CBAA853A175FD1D88B30148365470CB4F601B01570B4AAD35"
+    },
+    {
+      "path": "docs/index.md",
+      "sha256": "608E3859FE7816A0F680C4B2DCF969C58C29EBB16E192F6F6FD12EF725F37B53"
+    },
+    {
+      "path": "tests/RepoManagers.Tests.ps1",
+      "sha256": "5A32FD14213F883DB02661FD81620663D6341E43C4985901D0DCED8DC00304A6"
+    },
+    {
+      "path": "tests/ProgramsList.Tests.ps1",
+      "sha256": "3538041182FE7B2C3166EDAE455F2678B093B10AECFA74E74FC7573D8322E46C"
+    }
+  ]
+}

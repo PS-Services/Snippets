@@ -1,0 +1,10 @@
+{
+  "timestampUtc": "2026-10-06T22:08:44.0851482Z",
+  "command": "Import SnippetsManager; yy list -Raw; ms list -Raw",
+  "mutations": false,
+  "exitCode": 1,
+  "sourceHash": "F85597BE310EE06D8CCB3CF50323E91C89C3E6D64271C78B104446475A409D85",
+  "output": [
+    "`&` is not a known package manager."
+  ]
+}

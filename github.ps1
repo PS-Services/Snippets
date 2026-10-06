@@ -28,7 +28,7 @@ try {
 
 		foreach ($hintPath in $searchPaths) {
 			Write-Verbose "[$script] searching for 'github' in [$hintPath]" -Verbose:$Verbose
-			$found = Get-ChildItem -Filter github -Path $hintPath -Depth 1 -Directory -ErrorAction SilentlyContinue | Select-Object -First 1
+			$found = Get-ChildItem -Path $hintPath -Depth 1 -Directory -ErrorAction SilentlyContinue | Where-Object Name -IEQ 'github' | Select-Object -First 1
 			if ($found) {
 				$env:GITHUB = $found.FullName
 				break
@@ -56,6 +56,26 @@ try {
 			throw 'Set $env:GITHUB to your repositories directory before using hub.'
 		}
 		$target = if ($Repository) { Join-Path $env:GITHUB -ChildPath $Repository } else { $env:GITHUB }
+		if ($Repository -and -not (Test-Path -LiteralPath $target -PathType Container)) {
+			# Resolve each component using actual directory names on case-sensitive filesystems.
+			$target = $env:GITHUB
+			foreach ($part in ($Repository -split '[/\\]' | Where-Object { $_ })) {
+				$exact = Join-Path $target -ChildPath $part
+				if (Test-Path -LiteralPath $exact -PathType Container) {
+					$target = $exact
+					continue
+				}
+				$matches = @(Get-ChildItem -LiteralPath $target -Directory -Force -ErrorAction Stop |
+					Where-Object { $_.Name -ieq $part })
+				if ($matches.Count -gt 1) {
+					throw "Ambiguous repository directory '$part': $($matches.Name -join ', '). Use the exact casing."
+				}
+				if ($matches.Count -eq 0) {
+					throw "GitHub directory not found: '$exact'."
+				}
+				$target = $matches[0].FullName
+			}
+		}
 		if (-not (Test-Path -LiteralPath $target -PathType Container)) {
 			throw "GitHub directory not found: '$target'. Create it or set `$env:GITHUB to an existing directory."
 		}

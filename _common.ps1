@@ -61,7 +61,7 @@ function Initialize-Snippets {
                 }
             }
 
-            $versionFile = Get-Item $versionFilePath -ErrorAction SilentlyContinue -Verbose:$VerboseSwitch
+            $versionFile = Get-Item -LiteralPath $versionFilePath -Force -ErrorAction SilentlyContinue -Verbose:$VerboseSwitch
             Write-Verbose "[$script] $versionFilePath == [${versionFile.FullName}]: $($versionFilePath -eq $versionFile.FullName)" -Verbose:$VerboseSwitch
 
             if (Test-Path -LiteralPath $versionFilePath) {
