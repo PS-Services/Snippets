@@ -100,7 +100,7 @@ szc refresh
 szc view
 ```
 
-The default database is `SizeCatalog.sqlite` in the current working directory. Scanning also works without the empty step. Use PowerShell 7.5+ and the .NET 9 or newer SDK for the scanner. The viewer and MCP modes use the [SizeCatalog Viewer .NET 10 tool](SizeCatalog.Viewer/README.md). The [scanner](https://www.nuget.org/packages/Snippets.SizeCatalog/1.5.2) and [viewer](https://www.nuget.org/packages/Snippets.SizeCatalog.Viewer/1.5.2) share release version 1.5.2. The scanner skips directory reparse points, and the viewer evaluates folder and file filters in SQLite. In **New scan**, choose an existing catalog to replace its roots in the same file. On Windows, choose **Properties** from a file, folder, or drive context menu to open the native dialog. Git badges reflect the status saved by the most recent scan or refresh.
+The default database is `SizeCatalog.sqlite` in the current working directory. Scanning also works without the empty step. Use PowerShell 7.5+ and the .NET 9 or newer SDK for the scanner. The viewer and MCP modes use the [SizeCatalog Viewer .NET 10 tool](SizeCatalog.Viewer/README.md). The [scanner](https://www.nuget.org/packages/Snippets.SizeCatalog/1.5.3) and [viewer](https://www.nuget.org/packages/Snippets.SizeCatalog.Viewer/1.5.3) share release version 1.5.3. The scanner skips directory reparse points, and the viewer evaluates folder and file filters in SQLite. In **New scan**, choose an existing catalog to replace its roots in the same file. On Windows, choose **Properties** from a file, folder, or drive context menu to open the native dialog. Git badges reflect the status saved by the most recent scan or refresh.
 
 ## Module Auto-Loader
 

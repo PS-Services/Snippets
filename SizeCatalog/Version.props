@@ -3,7 +3,11 @@
   <PropertyGroup>
     <SizeCatalogVersion>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)SizeCatalog.psd1')), `(?m)^\s*ModuleVersion\s*=\s*'([0-9]+\.[0-9]+\.[0-9]+)'\s*$`).Groups[1].Value)</SizeCatalogVersion>
     <Version>$(SizeCatalogVersion)</Version>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
   </PropertyGroup>
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)../LICENSE" Pack="true" PackagePath="/" />
+  </ItemGroup>
   <Target Name="ValidateSizeCatalogVersion" BeforeTargets="CollectPackageReferences;PrepareForBuild" Condition="'$(SizeCatalogVersion)' == ''">
     <Error Text="Set ModuleVersion in SizeCatalog.psd1 to a three-part release version." />
   </Target>

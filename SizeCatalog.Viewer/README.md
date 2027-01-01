@@ -1,12 +1,12 @@
 # SizeCatalog Viewer
 
-Install the [.NET 10 tool from NuGet.org](https://www.nuget.org/packages/Snippets.SizeCatalog.Viewer/1.5.2).
+Install the [.NET 10 tool from NuGet.org](https://www.nuget.org/packages/Snippets.SizeCatalog.Viewer/1.5.3).
 
 ```powershell
-dotnet tool install --global Snippets.SizeCatalog.Viewer --version 1.5.2
+dotnet tool install --global Snippets.SizeCatalog.Viewer --version 1.5.3
 ```
 
-Use `dotnet tool update --global Snippets.SizeCatalog.Viewer --version 1.5.2` if the tool is already installed. Version 1.5.2 bundles scanner 1.5.2. Run `sizecatalog-viewer [catalog.sqlite]`. With no argument, it opens `SizeCatalog.sqlite` in the current working directory, or offers to create an empty catalog there.
+Use `dotnet tool update --global Snippets.SizeCatalog.Viewer --version 1.5.3` if the tool is already installed. Version 1.5.3 bundles scanner 1.5.3. Run `sizecatalog-viewer [catalog.sqlite]`. With no argument, it opens `SizeCatalog.sqlite` in the current working directory, or offers to create an empty catalog there.
 
 From Snippets, `szc view [catalog.sqlite]` launches the desktop and returns the prompt immediately. MCP commands retain their console connection.
 

@@ -46,7 +46,7 @@ FROM Files ORDER BY PhysicalBytes DESC LIMIT 25;
 
 ## Build
 
-PowerShell 7.5+ and the .NET 9 or newer SDK are needed for first import. The Snippets module builds its binary cmdlet against the bundled scanner package and restores other dependencies from NuGet.org or the local NuGet cache. C# consumers can install [Snippets.SizeCatalog](https://www.nuget.org/packages/Snippets.SizeCatalog/1.5.2).
+PowerShell 7.5+ and the .NET 9 or newer SDK are needed for first import. The Snippets module builds its binary cmdlet against the bundled scanner package and restores other dependencies from NuGet.org or the local NuGet cache. C# consumers can install [Snippets.SizeCatalog](https://www.nuget.org/packages/Snippets.SizeCatalog/1.5.3).
 
 The scanner, viewer, and PowerShell module share the release version declared by `ModuleVersion` in `SizeCatalog.psd1`. Development builds of the viewer and cmdlet compile the scanner project directly. When Snippets imports the module, it restores the exact scanner package declared by the manifest. For a new release, update the manifest and pack both projects.
 
