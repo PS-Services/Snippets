@@ -20,6 +20,8 @@ internal sealed record Metadata(long? PhysicalBytes, string? LinkKey, long Attri
         catch (SystemException) { return sid.Value; }
     }
 
+    /// <summary>Reads available file metadata and records ownership failures without aborting enumeration.</summary>
+    /// <remarks>2027-01-01. TR-SIZECATALOG-SCAN-001 / ac-scan-tr. Windows ACL lookup can report sharing violations as InvalidOperationException.</remarks>
     public static Metadata Read(FileSystemInfo item)
     {
         long? allocated = null;
@@ -57,7 +59,8 @@ internal sealed record Metadata(long? PhysicalBytes, string? LinkKey, long Attri
                 group = stat.Group.ToString(CultureInfo.InvariantCulture);
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or System.ComponentModel.Win32Exception)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or System.ComponentModel.Win32Exception ||
+            (OperatingSystem.IsWindows() && ex is InvalidOperationException))
         {
             error = (error == null ? "" : error + "; ") + "Ownership: " + ex.Message;
         }
