@@ -1,0 +1,28 @@
+<Styles xmlns="https://github.com/avaloniaui">
+  <!-- Fluent paints interaction states on the template presenter. Use opaque pairs
+       that work over both the command bar and light dialogs. -->
+  <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#BCE6F8"/>
+    <Setter Property="Foreground" Value="#102C42"/>
+  </Style>
+  <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#005B55"/>
+    <Setter Property="Foreground" Value="White"/>
+  </Style>
+  <Style Selector="Button:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#9BC9E2"/>
+    <Setter Property="Foreground" Value="#0C2236"/>
+  </Style>
+  <Style Selector="Button.primary:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#004640"/>
+    <Setter Property="Foreground" Value="White"/>
+  </Style>
+  <Style Selector="Button:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#D7E0E9"/>
+    <Setter Property="Foreground" Value="#495E72"/>
+  </Style>
+  <Style Selector="Button.toolbar:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#EDEDED"/>
+    <Setter Property="Foreground" Value="#595959"/>
+  </Style>
+</Styles>

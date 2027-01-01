@@ -1,0 +1,154 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="using:SizeCatalog.Viewer"
+        x:Class="SizeCatalog.Viewer.MainWindow"
+        Icon="/Assets/SizeCatalog.png" Title="SizeCatalog Viewer" Width="1240" Height="780" MinWidth="990" MinHeight="540"
+        FontFamily="avares://Avalonia.Fonts.Inter/Assets#Inter" Background="#F3F3F3" Foreground="#172C42">
+  <Window.Styles>
+    <Style Selector="Button">
+      <Setter Property="CornerRadius" Value="4"/>
+      <Setter Property="Padding" Value="12,6"/>
+      <Setter Property="Background" Value="White"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="BorderBrush" Value="#D1D1D1"/>
+    </Style>
+    <Style Selector="Button.sort">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="#354B60"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="0,4"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="Button.primary">
+      <Setter Property="Background" Value="#006F68"/>
+      <Setter Property="Foreground" Value="White"/>
+    </Style>
+    <Style Selector="TextBox">
+      <Setter Property="CornerRadius" Value="5"/>
+      <Setter Property="MinHeight" Value="36"/>
+    </Style>
+    <Style Selector="ListBoxItem">
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Margin" Value="0"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="MinHeight" Value="34"/>
+    </Style>
+    <Style Selector="Grid.columns TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+    </Style>
+    <Style Selector="TextBlock.label">
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="#52657B"/>
+    </Style>
+  </Window.Styles>
+  <Grid RowDefinitions="Auto,Auto,*,Auto">
+    <Border Background="#FAFAFA" Padding="24,12" BorderBrush="#E5E5E5" BorderThickness="0,0,0,1">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <Image Source="/Assets/SizeCatalog.png" Width="36" Height="36" Margin="0,0,12,0"/>
+        <StackPanel Grid.Column="1" Spacing="4">
+          <TextBlock Text="SizeCatalog" FontSize="20" FontWeight="SemiBold" Foreground="#1B1B1B"/>
+          <TextBlock x:Name="SourcePath" Text="No catalog open" Foreground="#474747" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,0,18,0"/>
+        </StackPanel>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button x:Name="NewScan" Content="New scan…" Classes="primary"/>
+          <Button x:Name="Open" Content="Open catalog…" Background="White"/>
+          <Button x:Name="All" Content="Refresh all" Classes="toolbar"/>
+          <Button x:Name="Partial" Content="Refresh selected" Classes="toolbar"/>
+        </StackPanel>
+      </Grid>
+    </Border>
+    <Grid Grid.Row="1" Margin="24,16" ColumnDefinitions="*,*,Auto,Auto,Auto" ColumnSpacing="12">
+      <StackPanel Spacing="5">
+        <TextBlock Classes="label" Text="Folder path"/>
+        <TextBox x:Name="PathFilter" AutomationProperties.Name="Folder path" PlaceholderText="Contains text or matches a wildcard"/>
+      </StackPanel>
+      <StackPanel Grid.Column="1" Spacing="5">
+        <TextBlock Classes="label" Text="File name"/>
+        <TextBox x:Name="NameFilter" AutomationProperties.Name="File name" PlaceholderText="e.g. report or *.pdf"/>
+      </StackPanel>
+      <Button Grid.Column="2" x:Name="Apply" Content="Search" VerticalAlignment="Bottom" Classes="primary"/>
+      <Button Grid.Column="3" x:Name="Clear" Content="Clear" VerticalAlignment="Bottom"/>
+      <StackPanel Grid.Column="4" Spacing="5" Margin="12,0,0,0">
+        <TextBlock Text="Workers" Classes="label"/>
+        <NumericUpDown x:Name="Workers" AutomationProperties.Name="Refresh workers" Minimum="1" Maximum="256" Value="4" Width="102" FormatString="0"/>
+      </StackPanel>
+    </Grid>
+    <Border Grid.Row="2" Background="White" CornerRadius="8" ClipToBounds="True" Margin="24,0" BorderBrush="#DCE4ED" BorderThickness="1">
+      <Grid RowDefinitions="40,*,Auto">
+        <Border Background="#FAFAFA" Padding="14,0">
+          <Grid x:Name="Headers" ColumnDefinitions="*,112,112,152,150,125" ColumnSpacing="12">
+            <Button Grid.Column="0" x:Name="SortName" Classes="sort" Tag="Name" Content="Device / folder / file" Click="HeaderClick" HorizontalContentAlignment="Left" AutomationProperties.Name="Sort by Name" ToolTip.Tip="Sort by Name"/>
+            <Button Grid.Column="1" x:Name="SortLogical" Classes="sort" Tag="Logical" Content="Logical" Click="HeaderClick" HorizontalContentAlignment="Right" AutomationProperties.Name="Sort by Logical" ToolTip.Tip="Sort by Logical"/>
+            <Button Grid.Column="2" x:Name="SortPhysical" Classes="sort" Tag="Physical" Content="Physical" Click="HeaderClick" HorizontalContentAlignment="Right" AutomationProperties.Name="Sort by Physical" ToolTip.Tip="Sort by Physical"/>
+            <Button Grid.Column="3" x:Name="SortOwner" Classes="sort" Tag="Owner" Content="Owner" Click="HeaderClick" HorizontalContentAlignment="Left" AutomationProperties.Name="Sort by Owner" ToolTip.Tip="Sort by Owner"/>
+            <Button Grid.Column="4" x:Name="SortModified" Classes="sort" Tag="Modified" Content="Modified (UTC)" Click="HeaderClick" HorizontalContentAlignment="Left" AutomationProperties.Name="Sort by Modified" ToolTip.Tip="Sort by Modified"/>
+            <Button Grid.Column="5" x:Name="SortAttributes" Classes="sort" Tag="Attributes" Content="Attributes" Click="HeaderClick" HorizontalContentAlignment="Left" AutomationProperties.Name="Sort by Attributes" ToolTip.Tip="Sort by Attributes"/>
+          </Grid>
+        </Border>
+        <ListBox Grid.Row="1" x:Name="Tree" BorderThickness="0" Background="White" Padding="0"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="v:Row">
+              <Border BorderBrush="#EDF1F6" BorderThickness="0,0,0,1" Padding="14,0" Height="35">
+                <Grid Classes="columns" ColumnDefinitions="*,112,112,152,150,125" ColumnSpacing="12">
+                  <Grid ColumnDefinitions="32,*">
+                  <CheckBox IsVisible="{Binding CanMark}" IsChecked="{Binding Marked, Mode=OneWay}" Click="MarkClick" MinWidth="24" ToolTip.Tip="Mark for permanent deletion"/>
+                  <Grid Grid.Column="1" Margin="{Binding Indent}" ColumnDefinitions="22,23,*" ToolTip.Tip="{Binding Path}">
+                    <Button Content="{Binding Arrow}" FontFamily="avares://SizeCatalog.Viewer/Assets#FluentSystemIcons-Regular" IsVisible="{Binding !File}" Click="ArrowClick" BorderThickness="0" Padding="0" Width="21" Height="26" MinHeight="0" FontSize="18" Background="Transparent" Foreground="#456881" Focusable="False" AutomationProperties.Name="Toggle branch"/>
+                    <TextBlock Grid.Column="1" Text="{Binding IconGlyph}" FontFamily="avares://SizeCatalog.Viewer/Assets#FluentSystemIcons-Regular" FontSize="18" Foreground="{Binding Tint}" HorizontalAlignment="Left"/>
+                    <DockPanel Grid.Column="2" HorizontalAlignment="Left">
+                      <TextBlock DockPanel.Dock="Right" IsVisible="{Binding Git.Visible}" Text="&#xF02A2;"
+                                 FontFamily="avares://SizeCatalog.Viewer/Assets#Material Design Icons" FontSize="18"
+                                 Foreground="{Binding Git.Color}" ToolTip.Tip="{Binding Git.Tip}" Margin="6,0,0,0"
+                                 AutomationProperties.Name="{Binding Git.Tip}"/>
+                      <TextBlock Text="{Binding Name}" FontWeight="{Binding Weight}"/>
+                    </DockPanel>
+                  </Grid>
+                  </Grid>
+                  <TextBlock Grid.Column="1" Text="{Binding LogicalText}" HorizontalAlignment="Right" ToolTip.Tip="{Binding Logical}"/>
+                  <TextBlock Grid.Column="2" Text="{Binding PhysicalText}" HorizontalAlignment="Right" ToolTip.Tip="{Binding Physical}"/>
+                  <TextBlock Grid.Column="3" Text="{Binding Owner}" ToolTip.Tip="{Binding Owner}"/>
+                  <TextBlock Grid.Column="4" Text="{Binding Date}"/>
+                  <TextBlock Grid.Column="5" Text="{Binding Attributes}" ToolTip.Tip="{Binding Attributes}"/>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+        <StackPanel x:Name="Empty" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
+          <TextBlock x:Name="EmptyTitle" Text="Open a SizeCatalog database" FontSize="21" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+          <TextBlock x:Name="Hint" Text="Choose a SQLite file to explore its devices, folders and files." Foreground="#52657B" HorizontalAlignment="Center"/>
+          <StackPanel x:Name="Offer" Width="540" IsVisible="False" Spacing="8" Margin="0,8,0,0">
+            <TextBlock Classes="label" Text="Save catalog to"/>
+            <TextBlock x:Name="Destination" TextWrapping="Wrap" Margin="0,0,0,6"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,8,0,0">
+              <Button x:Name="Dismiss" Content="Cancel"/>
+              <Button x:Name="OpenOther" Content="Open existing…"/>
+              <Button x:Name="CreateDefault" Content="Create empty catalog" Classes="primary"/>
+            </StackPanel>
+          </StackPanel>
+        </StackPanel>
+        <Border Grid.Row="2" BorderBrush="#DCE4ED" BorderThickness="0,1,0,0" Padding="14,7">
+          <DockPanel>
+          <Button x:Name="RestoreScope" DockPanel.Dock="Right" IsVisible="False" Margin="8,0" AutomationProperties.Name="Restore View Scope"/>
+          <Button x:Name="ReviewMarked" DockPanel.Dock="Right" Content="Review marked (0)" Foreground="#A11D31" Background="#FCECEF"/>
+          <TextBlock x:Name="Details" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="#395269" Text="Click a row to select it. Double-click or use ← and → to navigate."/>
+          </DockPanel>
+        </Border>
+      </Grid>
+    </Border>
+    <Grid Grid.Row="3" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12" Margin="24,10" MinHeight="34">
+      <StackPanel VerticalAlignment="Center" Spacing="4">
+        <TextBlock x:Name="Status" TextWrapping="Wrap" FontSize="14" FontWeight="SemiBold"/>
+        <TextBlock x:Name="CurrentPath" FontSize="12" Foreground="#454545" TextTrimming="CharacterEllipsis" IsVisible="False" ToolTip.Tip="{Binding #CurrentPath.Text}"/>
+      </StackPanel>
+      <ProgressBar x:Name="Progress" Grid.Column="1" Width="156" Height="3" VerticalAlignment="Center" AutomationProperties.Name="Operation in progress" IsVisible="False" IsIndeterminate="True"/>
+      <Button x:Name="Recover" Grid.Column="2" Content="Recover copy…" IsVisible="False"/>
+      <Button x:Name="Cancel" Grid.Column="2" Content="Cancel" IsVisible="False"/>
+    </Grid>
+  </Grid>
+</Window>

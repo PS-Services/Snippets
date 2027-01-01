@@ -1,0 +1,77 @@
+navigation:
+- children: []
+  document: home
+- children: []
+  document: functional
+- children: []
+  document: technical
+- children: []
+  document: testing
+- children: []
+  document: mapping
+- children: []
+  document: matrix
+- children: []
+  document: sizecatalog-scanner
+- children: []
+  document: sizecatalog-viewer
+schema: mcp-wiki-export/v1
+home:
+  document: home
+documents:
+- id: home
+  platforms:
+  - github
+  - azure
+  target: Home.md
+  title: Home
+  source: generated:home
+- id: functional
+  platforms:
+  - github
+  - azure
+  target: Functional-Requirements.md
+  title: Functional Requirements
+  source: generated:functional
+- id: technical
+  platforms:
+  - github
+  - azure
+  target: Technical-Requirements.md
+  title: Technical Requirements
+  source: generated:technical
+- id: testing
+  platforms:
+  - github
+  - azure
+  target: Testing-Requirements.md
+  title: Testing Requirements
+  source: generated:testing
+- id: mapping
+  platforms:
+  - github
+  - azure
+  target: TR-per-FR-Mapping.md
+  title: TR per FR Mapping
+  source: generated:mapping
+- id: matrix
+  platforms:
+  - github
+  - azure
+  target: Requirements-Matrix.md
+  title: Requirements Matrix
+  source: generated:matrix
+- id: sizecatalog-scanner
+  platforms:
+  - github
+  - azure
+  target: SizeCatalog-Scanner.md
+  title: SizeCatalog scanner and PowerShell module
+  source: SizeCatalog/README.md
+- id: sizecatalog-viewer
+  platforms:
+  - github
+  - azure
+  target: SizeCatalog-Viewer.md
+  title: SizeCatalog Viewer
+  source: SizeCatalog.Viewer/README.md

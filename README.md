@@ -85,10 +85,22 @@ curl 'https://raw.githubusercontent.com/PS-Services/Snippets/master/linux-setup.
 | ✅ | ✅ | `update-snippets.ps1` | `snipup` / `profileup` | Update Snippets or Profile from GitHub. |
 | ✅ | ✅ | `_common.ps1` | `snipps` | Bootstrap script. Navigate to Snippets folder with `snipps`. |
 | ✅ | ✅ | `_repos.ps1` | _(see Repositories)_ | Unified package manager query system. |
+| ✅ | ✅ | `_sizecatalog.ps1` | `snippets sizecatalog`, `sizecatalog`, `szc` | Create, scan, refresh and browse [SizeCatalog](SizeCatalog/README.md) inventories. |
 | ✅ | | `chocolatey.ps1` | | Setup Chocolatey profile in PowerShell. |
 | ✅ | | `devmode.ps1` | `devmode` | Start VS 2022 Developer Mode Tools. |
 
-All scripts work in both PowerShell Core and Windows PowerShell 5.1.
+## SizeCatalog
+
+Run `snippets sizecatalog help` for the command list. The profile registers `szc` and `sizecatalog` as shortcuts. Run `snippets sizecatalog` with no arguments to launch the viewer.
+
+```powershell
+snippets sizecatalog empty
+szc scan -Path . -WorkerCount 8
+szc refresh
+szc view
+```
+
+The default database is `SizeCatalog.sqlite` in the current working directory. Scanning also works without the empty step. Use PowerShell 7.5+ and the .NET 9 or newer SDK for the scanner. The viewer and MCP modes use the [SizeCatalog Viewer .NET 10 tool](SizeCatalog.Viewer/README.md). The [scanner](https://www.nuget.org/packages/Snippets.SizeCatalog) and [viewer](https://www.nuget.org/packages/Snippets.SizeCatalog.Viewer) share release version 1.5.1. On Windows, choose **Properties** from a file, folder, or drive context menu to open the native dialog. Git badges reflect the status saved by the most recent scan or refresh.
 
 ## Module Auto-Loader
 

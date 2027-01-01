@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="Version.props" />
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <PackageId>Snippets.SizeCatalog</PackageId>
+    <AssemblyName>Snippets.SizeCatalog</AssemblyName>
+    <Description>Parallel file and recursive directory size inventories backed by SQLite.</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="GPS.SimpleThreading" Version="4.1.0" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.12" />
+    <Compile Remove="Cmdlet/**/*.cs" />
+    <EmbeddedResource Include="*.sql" LogicalName="%(Filename)%(Extension)" />
+    <None Include="README.md" Pack="true" PackagePath="/" />
+    <PackageReference Include="Meziantou.Analyzer" Version="3.0.342" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,8 @@
+bin/
+obj/
+Tests/bin/
+Tests/obj/
+.avalonia-build-tasks/
+Tests/.avalonia-build-tasks/
+# Portable release packages exceed the GitHub single-file limit.
+/packages/
