@@ -98,11 +98,14 @@ public partial class MainWindow : Window
             var roots = request.Roots();
             if (roots.Length == 0) throw new InvalidOperationException("No drives are ready.");
             if (!File.Exists(request.Database)) Catalog.CreateEmpty(request.Database, token);
-            return await Catalog.PopulateEmptyAsync(roots, request.Database, request.Workers, token, report).ConfigureAwait(false);
+            return await (request.ReplaceRoots
+                ? Catalog.ReplaceRootsAsync(roots, request.Database, request.Workers, token, report)
+                : Catalog.PopulateEmptyAsync(roots, request.Database, request.Workers, token, report)).ConfigureAwait(false);
         }, token);
         PathFilter.Text = NameFilter.Text = "";
         Workers.Value = request.Workers;
-        await Load(request.Database, CancellationToken.None, $"Scanned   ·   {result.IssueCount:N0} issues   |   ");
+        string action = request.ReplaceRoots ? "Replaced catalog roots" : "Scanned";
+        await Load(request.Database, CancellationToken.None, $"{action}   ·   {result.IssueCount:N0} issues   |   ");
     });
 
     private async void ArrowClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)

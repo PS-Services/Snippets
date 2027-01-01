@@ -2,7 +2,8 @@ using Snippets.SizeCatalog;
 
 namespace SizeCatalog.Viewer;
 
-internal sealed record ScanRequest(string Database, int Workers, string? Folder = null, string? Drive = null)
+internal sealed record ScanRequest(string Database, int Workers, string? Folder = null, string? Drive = null,
+    bool ReplaceRoots = false)
 {
     public string[] Roots()
     {

@@ -34,6 +34,7 @@ internal sealed partial class CatalogStore : IDisposable
         _db = Open(path, SqliteOpenMode.ReadWrite);
         try
         {
+            _db.CreateCollation("catalog_path", PathComparer.Compare);
             _transaction = _db.BeginTransaction();
             Initialize(refresh);
             _file = Command("INSERT INTO Observed VALUES ($id,$path,$value,$PhysicalBytes,$LinkKey,$Attributes,$AttributeNames,$CreatedUtc,$ModifiedUtc,$OwnerId,$OwnerName,$GroupId,$Permissions)",
@@ -193,13 +194,13 @@ internal sealed partial class CatalogStore : IDisposable
         cmd.ExecuteNonQuery();
     }
 
-    public CatalogResult Finish(int workers, CancellationToken token, ScanReporter? reporter)
+    public CatalogResult Finish(int workers, CancellationToken token, ScanReporter? reporter, bool replaceRoots)
     {
         // Interrupt long SQLite statements. Stop listening before commit so it can finish atomically.
         CatalogResult result;
         using (token.Register(() => SQLitePCL.raw.sqlite3_interrupt(_db.Handle)))
         {
-            try { result = Reconcile(workers, token, reporter); }
+            try { result = Reconcile(workers, token, reporter, replaceRoots); }
             catch (SqliteException ex) when (token.IsCancellationRequested && ex.SqliteErrorCode == 9)
             {
                 throw new OperationCanceledException("Catalog update interrupted.", ex, token);
@@ -210,10 +211,19 @@ internal sealed partial class CatalogStore : IDisposable
         return result;
     }
 
-    private CatalogResult Reconcile(int workers, CancellationToken token, ScanReporter? reporter)
+    private CatalogResult Reconcile(int workers, CancellationToken token, ScanReporter? reporter, bool replaceRoots)
     {
         token.ThrowIfCancellationRequested();
-        reporter?.Phase("Merging records");
+        reporter?.Phase(replaceRoots ? "Replacing catalog roots" : "Merging records");
+        if (replaceRoots)
+            Execute("""
+                INSERT INTO Counts SELECT 'replaced',count(*) FROM Files;
+                DELETE FROM GitRoots;
+                DELETE FROM Issues;
+                DELETE FROM Files;
+                DELETE FROM Folders;
+                """);
+        token.ThrowIfCancellationRequested();
         Script("Merge.sql");
         SaveGit(token);
         token.ThrowIfCancellationRequested();
@@ -230,7 +240,8 @@ internal sealed partial class CatalogStore : IDisposable
                         (SELECT max(PhysicalBytes) Bytes FROM Files WHERE LinkKey IS NOT NULL GROUP BY LinkKey)) END,
                 (SELECT Value FROM Counts WHERE Name='added'),
                 (SELECT Value FROM Counts WHERE Name='updated'),
-                (SELECT Value FROM Counts WHERE Name='deleted')
+                (SELECT Value FROM Counts WHERE Name='deleted') +
+                    coalesce((SELECT Value FROM Counts WHERE Name='replaced'),0)
             FROM Files
             """);
         using var row = query.ExecuteReader();

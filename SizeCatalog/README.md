@@ -12,7 +12,7 @@ szc serve work ./inventory.sqlite
 
 Scanning can create a new database or populate an empty one. Existing inventories require refresh. Use `szc mcp`, `szc mcp-ui` or `szc attach work` for the corresponding [viewer agent modes](../SizeCatalog.Viewer/README.md). For an MCP client configuration, launch the viewer executable directly so shell profile output cannot interfere with the protocol.
 
-Call `await Snippets.SizeCatalog.Catalog.CreateAsync(new[] { "/data" }, "sizes.sqlite", workerCount: 4);` with non-overlapping directories or pass `Catalog.SystemRoots()` for ready local drives. Supply a new output filename. The scanner records logical bytes per path and skips symbolic links and junctions inside the tree. Inspect Issues for incomplete coverage.
+Call `await Snippets.SizeCatalog.Catalog.CreateAsync(new[] { "/data" }, "sizes.sqlite", workerCount: 4);` with non-overlapping directories or pass `Catalog.SystemRoots()` for ready local drives. Supply a new output filename. To replace an existing catalog's roots and inventory in place, use `Catalog.ReplaceRootsAsync`. The replacement commits as one transaction. The scanner records logical bytes per path and skips symbolic links and directory reparse points inside the tree. A directory reparse point cannot serve as a scan root. Inspect Issues for incomplete coverage.
 
 In Snippets, run `New-SizeCatalog -Path .`, `New-SizeCatalog -Drive C -DatabasePath D:\sizes.sqlite -WorkerCount 8`, or `New-SizeCatalog -System`. Query `SELECT Path, TotalBytes FROM Folders ORDER BY TotalBytes DESC LIMIT 20;`. DirectBytes excludes descendants. Files contains Path, FolderId and SizeBytes. Root folders have NULL ParentId.
 
@@ -35,7 +35,7 @@ The scanner enumerates the roots and stages observations in temporary SQLite tab
 
 ## Size and ownership columns
 
-Files.LogicalBytes aliases SizeBytes. PhysicalBytes is the filesystem allocation for that path. Folders provides DirectLogicalBytes, TotalLogicalBytes, DirectPhysicalBytes and TotalPhysicalBytes. TotalLogicalBytes and TotalPhysicalBytes are also returned by the cmdlet. Hard links count once per path for logical size and once per file identity in each physical aggregate. Shared extents, filesystem overhead and directory storage are outside these totals. Unavailable allocation yields NULL and an issue.
+Files.LogicalBytes aliases SizeBytes. PhysicalBytes is the filesystem allocation for that path. Folders provides DirectLogicalBytes, TotalLogicalBytes, DirectPhysicalBytes and TotalPhysicalBytes. TotalLogicalBytes and TotalPhysicalBytes are also returned by the cmdlet. Hard links count once per path for logical size and once per file identity in each physical aggregate. Shared extents, filesystem overhead and directory storage are outside these totals. On Linux, the scanner uses the allocated block count when the filesystem reports it. Unavailable allocation yields NULL and an issue. A reported zero represents zero allocated bytes.
 
 Files and Folders include Attributes, AttributeNames, CreatedUtc, ModifiedUtc, OwnerId, OwnerName, GroupId and Permissions. Windows stores owner and group SIDs with a best-effort owner name. Linux uses statx for allocation, numeric IDs and Unix mode bits. Other platforms lack allocation and owner support. Permissions is for Unix modes only.
 
@@ -46,13 +46,13 @@ FROM Files ORDER BY PhysicalBytes DESC LIMIT 25;
 
 ## Build
 
-PowerShell 7.5+ and the .NET 9 or newer SDK are needed for first import. The Snippets module builds its binary cmdlet against the bundled scanner package and restores other dependencies from NuGet.org or the local NuGet cache. C# consumers can install [Snippets.SizeCatalog](https://www.nuget.org/packages/Snippets.SizeCatalog).
+PowerShell 7.5+ and the .NET 9 or newer SDK are needed for first import. The Snippets module builds its binary cmdlet against the bundled scanner package and restores other dependencies from NuGet.org or the local NuGet cache. C# consumers can install [Snippets.SizeCatalog](https://www.nuget.org/packages/Snippets.SizeCatalog/1.5.2).
 
-The scanner, viewer, and PowerShell module share the release version declared by `ModuleVersion` in `SizeCatalog.psd1`. The viewer and cmdlet reference that exact scanner version. For a new release, update the manifest and pack the scanner first.
+The scanner, viewer, and PowerShell module share the release version declared by `ModuleVersion` in `SizeCatalog.psd1`. Development builds of the viewer and cmdlet compile the scanner project directly. When Snippets imports the module, it restores the exact scanner package declared by the manifest. For a new release, update the manifest and pack both projects.
 
 ```powershell
 dotnet pack SizeCatalog/SizeCatalog.csproj -c Release -o SizeCatalog/packages
 dotnet pack SizeCatalog.Viewer/SizeCatalog.Viewer.csproj -c Release -o SizeCatalog.Viewer/packages
 ```
 
-Run these commands from the Snippets repository root. The scanner package must be present in the local package directory before the viewer restores.
+Run these commands from the Snippets repository root. Keep the resulting scanner package in the local package directory for the Snippets module.

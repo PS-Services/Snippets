@@ -193,6 +193,8 @@ public partial class MainWindow
         await dialog.ShowDialog(this);
     }
 
+    /// <summary>Executes a reviewed batch and refreshes affected folders while the operation is active.</summary>
+    /// <remarks>2027-01-01. TR-SIZECATALOG-DELETE-001 / ac-delete-tr. Cancel also stops catalog reconciliation.</remarks>
     internal Task DeleteBatch(string token)
     {
         if (review is not { CanDelete: true } batch || !string.Equals(batch.Token, token, StringComparison.Ordinal)
@@ -207,16 +209,17 @@ public partial class MainWindow
             var roots = parents.Where(p => !parents.Any(q => !string.Equals(q, p, StringComparison.Ordinal) && DeletionBatch.Contains(q, p))).ToArray();
             Exception? failure = null;
             try { await Task.Run(() => batch.Delete(ct), ct); }
-            catch (Exception ex) { failure = ex; }
+            catch (Exception ex) when (ex is not OperationCanceledException) { failure = ex; }
             lastDeletionFailures = batch.Failures;
             marked.Clear();
             Rebind();
             try
             {
-                await Catalog.RefreshFoldersAsync(batch.Database, roots, (int)(Workers.Value ?? 4), CancellationToken.None);
-                await Load(batch.Database, CancellationToken.None, $"Deleted {Count(batch.DeletedFiles, "file")} and {Count(batch.DeletedFolders, "folder")} ({DeletionBatch.Sizes(batch.DeletedBytes, batch.DeletedPhysical)})   ·   {Count(batch.Blocked.Count, "review issue")}   ·   {Count(batch.Failures.Count, "deletion error")}   |   ");
+                ct.ThrowIfCancellationRequested();
+                await Catalog.RefreshFoldersAsync(batch.Database, roots, (int)(Workers.Value ?? 4), ct);
+                await Load(batch.Database, ct, $"Deleted {Count(batch.DeletedFiles, "file")} and {Count(batch.DeletedFolders, "folder")} ({DeletionBatch.Sizes(batch.DeletedBytes, batch.DeletedPhysical)})   ·   {Count(batch.Blocked.Count, "review issue")}   ·   {Count(batch.Failures.Count, "deletion error")}   |   ");
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 throw new IOException("Deletion may be partial. Refresh failed. " + ex.Message, ex);
             }

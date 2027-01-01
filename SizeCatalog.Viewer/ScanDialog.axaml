@@ -32,7 +32,7 @@
       <TextBox x:Name="Output" AutomationProperties.Name="Catalog destination" TextWrapping="Wrap" MaxHeight="90"/>
       <Button Grid.Column="1" x:Name="Save" Content="Choose…"/>
     </Grid>
-    <TextBlock Text="Choose a new file or an empty catalog. To update an existing inventory, use Refresh all or Refresh selected." TextWrapping="Wrap" Foreground="#52657B"/>
+    <TextBlock Text="Choose a new file or select an existing catalog. Starting a scan in a selected existing catalog replaces its roots and saved results." TextWrapping="Wrap" Foreground="#52657B"/>
     <TextBlock Classes="label" Text="Parallel workers"/>
     <NumericUpDown x:Name="Workers" Width="140" HorizontalAlignment="Left" Minimum="1" Maximum="256" Increment="1" FormatString="0"/>
     <TextBlock x:Name="Error" Foreground="#A02C32" TextWrapping="Wrap"/>

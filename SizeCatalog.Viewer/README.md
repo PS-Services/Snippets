@@ -1,14 +1,16 @@
 # SizeCatalog Viewer
 
-Install the [.NET 10 tool from NuGet.org](https://www.nuget.org/packages/Snippets.SizeCatalog.Viewer).
+Install the [.NET 10 tool from NuGet.org](https://www.nuget.org/packages/Snippets.SizeCatalog.Viewer/1.5.2).
 
 ```powershell
-dotnet tool install --global Snippets.SizeCatalog.Viewer --version 1.5.1
+dotnet tool install --global Snippets.SizeCatalog.Viewer --version 1.5.2
 ```
 
-Use `dotnet tool update --global Snippets.SizeCatalog.Viewer --version 1.5.1` if the tool is already installed. Version 1.5.1 bundles scanner 1.5.1. Run `sizecatalog-viewer [catalog.sqlite]`. With no argument, it opens `SizeCatalog.sqlite` in the current working directory, or offers to create an empty catalog there.
+Use `dotnet tool update --global Snippets.SizeCatalog.Viewer --version 1.5.2` if the tool is already installed. Version 1.5.2 bundles scanner 1.5.2. Run `sizecatalog-viewer [catalog.sqlite]`. With no argument, it opens `SizeCatalog.sqlite` in the current working directory, or offers to create an empty catalog there.
 
 From Snippets, `szc view [catalog.sqlite]` launches the desktop and returns the prompt immediately. MCP commands retain their console connection.
+
+In **New scan**, select an existing catalog as the destination to replace its roots and saved scan results in the same SQLite file. The previous inventory stays available if the scan is canceled or fails before commit. Use **Refresh all** or **Refresh selected** to rescan existing roots without changing which roots the catalog covers.
 
 During a scan or refresh, the status area reports the phase, file and folder counts, logical bytes, issues and current path. The total is unknown during discovery. Cancel disables immediately while outstanding work stops. An interrupted SQLite rollback journal can trigger **Recover copy**. Choose a new filename to open the last committed catalog or an empty catalog if the first scan never committed. The original database and journal remain untouched. Agents can inspect `viewer_status` and call `recover_copy` with a new destination.
 
@@ -18,7 +20,7 @@ Right-click a device or folder and choose **Set View Scope** to make it the root
 
 On Windows, right-click a file, folder or drive and choose **Properties** to open its Windows Properties dialog. MCP clients connected to a Windows desktop viewer can call `show_properties` for a visible row.
 
-The scanner saves Git status in SQLite when it scans or refreshes a working tree. A green Git icon means clean. Red indicates changes in that working tree or a cataloged nested one, including ignored linked worktrees. Gray means Git could not verify the status. Hover for details. Older catalogs display badges after a scan or refresh records their status. Opening and browsing a catalog reads the saved status without running Git. The scanner uses Git from PATH with optional locks disabled. Git may use repository configuration such as clean filters, so scan trusted repositories for Git status. The tree and command icons use Microsoft Fluent System Icons (acc9fdaa) and the Git glyph uses Material Design Icons (57b567a4). Licenses are packaged with the viewer.
+The scanner saves Git status in SQLite when it scans or refreshes a working tree. A green Git icon means clean. Red indicates changes in that working tree or a cataloged nested one, including ignored linked worktrees. Gray means Git could not verify the status. Hover for details. On Windows, saved Git paths match folder paths regardless of case. Older catalogs display badges after a scan or refresh records their status. Opening and browsing a catalog reads the saved status without running Git. The scanner uses Git from PATH with optional locks disabled. Git may use repository configuration such as clean filters, so scan trusted repositories for Git status. The tree and command icons use Microsoft Fluent System Icons (acc9fdaa) and the Git glyph uses Material Design Icons (57b567a4). Licenses are packaged with the viewer.
 
 ## Sorting the tree
 
@@ -38,7 +40,7 @@ Choose **New scan** and select a folder, a mounted drive, or the entire system. 
 
 Open a SizeCatalog SQLite file. Click an arrow, double-click a branch or use the left and right arrow keys. Devices come from drive letters, UNC shares or the Unix root. Each catalog root appears under its device. Folder totals include all descendants even during search. Physical totals for devices with multiple catalog roots are left blank because hard links may span roots. A dash also indicates unavailable metadata.
 
-Search combines folder path and file name with AND. Plain text matches anywhere, ignoring case. Patterns containing * or ? match the entire field. For example, enter Documents and *.pdf. Press Enter or Search. Clear restores the unfiltered tree. Searches read the database only. Select a row to see the full path.
+Search combines folder path and file name with AND. Plain text matches anywhere, ignoring case. Patterns containing * or ? match the entire field. For example, enter Documents and *.pdf. Press Enter or Search. Clear restores the unfiltered tree. SQLite applies both filters and finds the folders needed to display matching branches. Select a row to see the full path.
 
 ## Refresh
 
@@ -52,7 +54,7 @@ The **Blocked** tab lists each failing path, its marked target, the operation, t
 
 When a blocker prevents full deletion, choose **Review deletable items…** to inspect a separate list, then **Delete eligible items** to permanently remove only those entries. This mode also continues after individual filesystem failures such as sharing violations and reports the failures. Neither mode changes permissions. Changes to the reviewed set before deletion require a fresh review.
 
-**Delete marked** permanently removes the reviewed items from the filesystem without using Trash or the Recycle Bin. The viewer checks live metadata and refuses links, protected roots, changed or unrecorded entries. Refresh older catalogs first. The viewer reconciles affected parent folders afterward. Deletion is not transactional. Cancellation or errors can leave a partially deleted batch. Only operate on trusted local trees that are not being concurrently modified.
+**Delete marked** permanently removes the reviewed items from the filesystem without using Trash or the Recycle Bin. The viewer checks live metadata and refuses links, protected roots, changed or unrecorded entries. Refresh older catalogs first. The viewer reconciles affected parent folders after deletion. Cancel also stops or skips reconciliation. Deletions already made are permanent. If you cancel a partial deletion, refresh the affected parent folders to update the catalog. Only operate on trusted local trees that are not being concurrently modified.
 
 ## MCP access
 
@@ -75,10 +77,10 @@ Example MCP client configuration for an SSH-hosted viewer:
 }
 ```
 
-Replace `--mcp` with `--attach`, `work` as two arguments to control a shared window. Use **viewer_status** to check readiness and the active database. **list_drives**, **create_empty_catalog**, **open_catalog**, **new_scan**, **refresh**, and **cancel_operation** control the inventory. Poll **viewer_status** until busy is false, check error, and keep the session connected during scans. **search**, **list_rows** and **navigate** filter, page, select and expand. Use exact paths from the results.
+Replace `--mcp` with `--attach`, `work` as two arguments to control a shared window. Use **viewer_status** to check readiness and the active database. **list_drives**, **create_empty_catalog**, **open_catalog**, **new_scan**, **refresh**, and **cancel_operation** control the inventory. Poll **viewer_status** until busy is false, check error, and keep the session connected during scans. **search**, **list_rows** and **navigate** filter, page, select and expand. Use exact paths from the results. To replace a catalog's roots with **new_scan**, supply its `database` path and set `replaceRoots` to true.
 
 Use **mark_rows** with paths and marked true or false. **list_rows** with markedOnly true includes hidden marks. **review_marked** returns sizes, targets, blockers, retained parents and a single-use five-minute token only if deletion is available. To review the eligible subset use **review_marked** with `skipBlocked=true`, inspect `eligible`, obtain explicit approval and use the new token with confirmation `DELETE ELIGIBLE`. Check `deletionFailures` for paths skipped during execution. Changes invalidate it. For a full batch, obtain explicit operator approval before calling **delete_marked** with the current token and confirmation string `DELETE MARKED`. This action is permanent. MCP does not display a second desktop approval dialog.
 
 ## Development
 
-Run `dotnet run --project Tests -c Release` for the Avalonia headless integration test. Build the tool with `dotnet pack SizeCatalog.Viewer.csproj -c Release -o packages`. Restore uses the sibling SizeCatalog package source. The installed tool includes the scanner and does not require PowerShell.
+Run `dotnet run --project Tests -c Release` for the Avalonia headless integration test. Build the tool with `dotnet pack SizeCatalog.Viewer.csproj -c Release -o packages`. The tool build compiles the sibling scanner project and bundles its output. The installed tool includes the scanner and does not require PowerShell.

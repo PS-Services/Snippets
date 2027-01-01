@@ -31,7 +31,9 @@ internal static class Allocation
     [DllImport("kernel32.dll", SetLastError = true, EntryPoint = "GetFileInformationByHandleEx")]
     private static extern bool GetId(SafeFileHandle handle, int kind, out FileId info, int length);
 
-    public static (long Bytes, string? LinkKey) Read(string path)
+    /// <summary>Reads allocated bytes and hard-link identity. Missing allocation is represented by null.</summary>
+    /// <remarks>2027-01-01. TR-SIZECATALOG-SCAN-001 / ac-scan-tr. Request and validate STATX_BLOCKS.</remarks>
+    public static (long? Bytes, string? LinkKey) Read(string path)
     {
         if (!OperatingSystem.IsWindows()) return Unix(path);
         // Metadata only, share read/write/delete and avoid recalling offline data.
@@ -65,16 +67,24 @@ internal static class Allocation
     internal static StatxInfo Metadata(string path)
     {
         if (!OperatingSystem.IsLinux()) throw new IOException("Allocated size unavailable on this platform.");
-        const uint requested = 0x31c; // STATX_NLINK | STATX_INO | STATX_BLOCKS
+        // STATX_NLINK | STATX_UID | STATX_GID | STATX_INO | STATX_SIZE | STATX_BLOCKS
+        const uint requested = 0x71c;
         if (Statx(-100, path, 0, requested, out var stat) != 0)
             throw new IOException(new Win32Exception(Marshal.GetLastPInvokeError()).Message);
-        if ((stat.Mask & requested) != requested) throw new IOException("Missing allocation metadata.");
         return stat;
     }
 
-    private static (long, string?) Unix(string path)
+    internal const uint OwnerMask = 0x18; // STATX_UID | STATX_GID
+    private const uint LinkMask = 0x104; // STATX_NLINK | STATX_INO
+    private const uint BlocksMask = 0x400;
+
+    private static (long?, string?) Unix(string path)
     {
         var stat = Metadata(path);
-        return (checked(stat.Blocks * 512), stat.Links > 1 ? $"{stat.Major:X}:{stat.Minor:X}:{stat.Inode:X}" : null);
+        long? bytes = (stat.Mask & BlocksMask) != 0 ? checked(stat.Blocks * 512) : null;
+        string? link = (stat.Mask & LinkMask) == LinkMask && stat.Links > 1
+            ? $"{stat.Major:X}:{stat.Minor:X}:{stat.Inode:X}"
+            : null;
+        return (bytes, link);
     }
 }

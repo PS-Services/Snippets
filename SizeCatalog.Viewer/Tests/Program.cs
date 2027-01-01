@@ -57,6 +57,9 @@ internal static class Program
             await VerifySubset(dir).ConfigureAwait(true);
             await VerifyRecheck(dir).ConfigureAwait(true);
             await VerifyRepositories(dir).ConfigureAwait(true);
+            await VerifyScanBoundaries(dir).ConfigureAwait(true);
+            await VerifyReplaceScan(dir).ConfigureAwait(true);
+            await VerifyCanceledDeletion(dir).ConfigureAwait(true);
         }
         finally { Environment.CurrentDirectory = previous; }
         CheckScopeAndGitFixtures();
@@ -116,7 +119,80 @@ internal static class Program
         refreshed = Snapshot();
         Check(refreshed.FindScope(nested)!.Git.State is "Clean" && refreshed.FindScope(parent)!.Git.State is "Clean",
             "Refreshing a linked worktree must clear the parent's aggregate when the last dirty child becomes clean");
+        if (OperatingSystem.IsWindows())
+            await VerifyWindowsGitAliases(db, clean, nested).ConfigureAwait(true);
         Console.WriteLine("PASS persisted Git icons, scan snapshot, partial refresh, linked worktree propagation and invalid marker");
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static async Task VerifyWindowsGitAliases(string db, string clean, string nested)
+    {
+        Inventory Snapshot() => new(db, "", "", CancellationToken.None);
+        using var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={db};Pooling=False");
+        connection.Open();
+        using var change = connection.CreateCommand();
+        change.CommandText = "UPDATE GitRoots SET Path=$alias WHERE Path=$path";
+        change.Parameters.AddWithValue("$alias", clean.ToUpperInvariant());
+        change.Parameters.AddWithValue("$path", clean);
+        Check(change.ExecuteNonQuery() == 1, "Windows Git alias fixture");
+        Check(Snapshot().FindScope(clean)!.Git.State is "Dirty", "Windows Git badge matches the catalog folder across casing");
+        await Catalog.RefreshFoldersAsync(db, [nested]).ConfigureAwait(true);
+        Check(Snapshot().FindScope(clean)!.Git.State is "Dirty", "Unrelated refresh preserves Windows Git aliases");
+        await Catalog.RefreshFoldersAsync(db, [clean]).ConfigureAwait(true);
+        change.CommandText = "SELECT count(*) FROM GitRoots WHERE Path=$path OR Path=$alias";
+        Check(Convert.ToInt64(change.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture) == 1,
+            "Windows refresh reconciles the Git alias without leaving a duplicate");
+    }
+
+    /// <summary>TR-SIZECATALOG-SCAN-001 and TR-SIZECATALOG-VIEW-001 regression checks for review findings.</summary>
+    private static async Task VerifyScanBoundaries(string dir)
+    {
+        var root = Directory.CreateDirectory(Path.Combine(dir, "scan-boundaries")).FullName;
+        var target = Directory.CreateDirectory(Path.Combine(dir, "external-target")).FullName;
+        var matches = Directory.CreateDirectory(Path.Combine(root, "Évidence")).FullName;
+        _ = Directory.CreateDirectory(Path.Combine(matches, "Empty matching folder"));
+        var included = Path.Combine(matches, "File_100%.txt");
+        File.WriteAllText(included, "physical allocation");
+        File.WriteAllText(Path.Combine(root, "File_100%.txt"), "outside matching folders");
+        File.WriteAllText(Path.Combine(matches, "FileX100Y.txt"), "");
+        File.WriteAllText(Path.Combine(target, "outside.txt"), "must never be scanned");
+        var link = Path.Combine(root, "DirectoryLink");
+        if (OperatingSystem.IsWindows())
+        {
+            var junction = new System.Diagnostics.ProcessStartInfo("cmd.exe")
+                { UseShellExecute = false, CreateNoWindow = true };
+            foreach (var argument in new[] { "/d", "/c", "mklink", "/J", link, target })
+                junction.ArgumentList.Add(argument);
+            using var process = System.Diagnostics.Process.Start(junction)!;
+            await process.WaitForExitAsync().ConfigureAwait(true);
+            Check(process.ExitCode == 0, "Junction fixture creation");
+        }
+        else
+        {
+            Directory.CreateSymbolicLink(link, target);
+        }
+
+        var db = Path.Combine(dir, "boundaries.sqlite");
+        var result = await Catalog.CreateAsync([root], db).ConfigureAwait(true);
+        Check(result.FileCount == 3 && result.IssueCount == 1, "Reparse point is reported and its contents are skipped");
+        try
+        {
+            await Catalog.CreateAsync([link], Path.Combine(dir, "linked.sqlite")).ConfigureAwait(true);
+            throw new InvalidOperationException("Explicit reparse root was accepted");
+        }
+        catch (IOException ex) when (ex.Message.Contains("directory reparse point", StringComparison.Ordinal)) { }
+
+        var query = new Inventory(db, "*évidence*", "file_100%", CancellationToken.None);
+        var folder = query.FindScope(matches)!;
+        var matched = query.Children(folder, CancellationToken.None);
+        Check(query.Count == 1 && matched.Count == 1 && string.Equals(matched[0].Path, included, StringComparison.Ordinal),
+            "SQL filters preserve case-insensitive Unicode wildcard and literal percent/underscore matching");
+        if (OperatingSystem.IsLinux())
+            Check(matched[0].Physical is long bytes && bytes > 0 && bytes % 512 == 0, "statx reports real allocated bytes");
+        var foldersOnly = new Inventory(db, "empty matching", "", CancellationToken.None);
+        Check(foldersOnly.Count == 0 && foldersOnly.Children(folder, CancellationToken.None).Count == 1,
+            "Folder-only filters preserve empty matches and their ancestors");
+        Console.WriteLine("PASS skipped directory reparse point, rejected reparse root, allocation, and SQLite filter semantics");
     }
 
     private static void CheckScopeAndGitFixtures()
@@ -310,6 +386,47 @@ internal static class Program
         sql.CommandText = "PRAGMA integrity_check";
         Check(string.Equals((string?)sql.ExecuteScalar(), "ok", StringComparison.Ordinal), "SQLite integrity");
         Console.WriteLine("PASS empty schema and integrity in a nonempty directory");
+    }
+
+    /// <summary>FR-SIZECATALOG-VIEW-001 / ac-view-fr. A selected catalog keeps its path and receives the new roots.</summary>
+    private static async Task VerifyReplaceScan(string dir)
+    {
+        string oldRoot = Directory.CreateDirectory(Path.Combine(dir, "old-scan-root")).FullName;
+        string newRoot = Directory.CreateDirectory(Path.Combine(dir, "new-scan-root")).FullName;
+        string oldFile = Path.Combine(oldRoot, "old.txt");
+        File.WriteAllText(oldFile, "old inventory");
+        File.WriteAllText(Path.Combine(newRoot, "new.txt"), "replacement inventory");
+        string db = Path.Combine(dir, "replace.sqlite");
+        await Catalog.CreateAsync([oldRoot], db).ConfigureAwait(true);
+
+        using var cancel = new CancellationTokenSource();
+        try
+        {
+            await Catalog.ReplaceRootsAsync([newRoot], db, cancellationToken: cancel.Token,
+                progress: update => { if (update.Phase is "Saving catalog") cancel.Cancel(); }).ConfigureAwait(true);
+            throw new InvalidOperationException("Canceled replacement was committed");
+        }
+        catch (OperationCanceledException) when (cancel.IsCancellationRequested) { }
+
+        Inventory Snapshot() => new(db, "", "", CancellationToken.None);
+        Check(Snapshot().FindScope(oldRoot) != null && Snapshot().FindScope(newRoot) == null,
+            "Cancellation immediately before commit must preserve the old catalog");
+
+        var window = new MainWindow();
+        window.Show();
+        var dialog = new ScanDialog(Path.Combine(dir, "suggested-new.sqlite"), 2);
+        var response = dialog.ShowDialog<ScanRequest?>(window);
+        dialog.FindControl<TextBox>("Root")!.Text = newRoot;
+        dialog.FindControl<TextBox>("Output")!.Text = db;
+        dialog.FindControl<Button>("Start")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        var request = await response.ConfigureAwait(true) ?? throw new InvalidOperationException("No selected destination");
+        Check(request.ReplaceRoots && string.Equals(request.Database, db, StringComparison.Ordinal), "Picked file must enable root replacement");
+        await window.StartScan(request).ConfigureAwait(true);
+        var saved = Snapshot();
+        Check(saved.Count == 1 && saved.FindScope(oldRoot) == null && saved.FindScope(newRoot) != null && File.Exists(oldFile),
+            "The selected catalog must contain only the new root and preserve the original file");
+        window.Close();
+        Console.WriteLine("PASS selected catalog replaces roots in place and cancellation rolls back");
     }
 
     private static async Task VerifyDialog(MainWindow window, string dir, string db)
@@ -624,6 +741,39 @@ internal static class Program
         try { await agent.Delete(response.GetProperty("token").GetString()!, "DELETE MARKED").ConfigureAwait(true); }
         catch (ModelContextProtocol.McpException) { Console.WriteLine("PASS MCP subset requires separate confirmation"); return; }
         throw new InvalidOperationException("Wrong confirmation accepted");
+    }
+
+    /// <summary>TR-SIZECATALOG-DELETE-001 / ac-delete-tr. A canceled delete must not start refresh.</summary>
+    private static async Task VerifyCanceledDeletion(string dir)
+    {
+        var root = Directory.CreateDirectory(Path.Combine(dir, "cancel-deletion")).FullName;
+        var selected = Directory.CreateDirectory(Path.Combine(root, "selected")).FullName;
+        File.WriteAllText(Path.Combine(selected, "original.txt"), "keep it");
+        var db = Path.Combine(dir, "cancel-deletion.sqlite");
+        await Catalog.CreateAsync([root], db).ConfigureAwait(true);
+        var window = new MainWindow();
+        window.Show();
+        await window.Search(db).ConfigureAwait(true);
+        var tree = window.FindControl<ListBox>("Tree")!;
+        window.SetMark(tree.Items.Cast<Row>().Single(row => row.Name is "selected"), true);
+        var agent = new MainWindow.AgentTools(window);
+        using var review = System.Text.Json.JsonDocument.Parse(await agent.Review().ConfigureAwait(true));
+        string token = review.RootElement.GetProperty("token").GetString()!;
+        File.WriteAllText(Path.Combine(root, "new-unscanned-file.txt"), "refresh would discover this");
+
+        var status = window.FindControl<TextBlock>("Status")!;
+        var cancel = window.FindControl<Button>("Cancel")!;
+        status.PropertyChanged += (_, change) =>
+        {
+            if (change.Property == TextBlock.TextProperty && status.Text is "Permanently deleting reviewed paths…")
+                cancel.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        };
+        await window.DeleteBatch(token).ConfigureAwait(true);
+        var inventory = new Inventory(db, "", "", CancellationToken.None);
+        Check(status.Text is "Operation canceled." && inventory.Count == 1 && Directory.Exists(selected),
+            "Canceled deletion must preserve selection and skip the follow-up refresh");
+        window.Close();
+        Console.WriteLine("PASS canceled deletion skips catalog refresh");
     }
 
     private static async Task VerifySubset(string dir)

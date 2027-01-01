@@ -26,7 +26,11 @@ internal sealed record Metadata(long? PhysicalBytes, string? LinkKey, long Attri
         string? link = null, owner = null, name = null, group = null, mode = null, error = null;
         if (item is FileInfo)
         {
-            try { (allocated, link) = Allocation.Read(item.FullName); }
+            try
+            {
+                (allocated, link) = Allocation.Read(item.FullName);
+                if (allocated == null) error = "Allocation: filesystem did not report allocated blocks.";
+            }
             catch (IOException ex) { error = "Allocation: " + ex.Message; }
         }
 
@@ -47,6 +51,8 @@ internal sealed record Metadata(long? PhysicalBytes, string? LinkKey, long Attri
             {
                 mode = Convert.ToString((int)item.UnixFileMode, 8);
                 var stat = Allocation.Metadata(item.FullName);
+                if ((stat.Mask & Allocation.OwnerMask) != Allocation.OwnerMask)
+                    throw new IOException("Missing ownership metadata.");
                 owner = stat.User.ToString(CultureInfo.InvariantCulture);
                 group = stat.Group.ToString(CultureInfo.InvariantCulture);
             }

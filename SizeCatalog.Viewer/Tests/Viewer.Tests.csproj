@@ -5,7 +5,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
-    <RestoreConfigFile>$(MSBuildThisFileDirectory)../../SizeCatalog/Cmdlet/NuGet.Config</RestoreConfigFile>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../SizeCatalog.Viewer.csproj" />

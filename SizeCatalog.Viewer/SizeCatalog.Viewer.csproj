@@ -5,7 +5,6 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <RestoreConfigFile>$(MSBuildThisFileDirectory)../SizeCatalog/Cmdlet/NuGet.Config</RestoreConfigFile>
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>sizecatalog-viewer</ToolCommandName>
     <PackageId>Snippets.SizeCatalog.Viewer</PackageId>
@@ -31,7 +30,7 @@
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.5" />
     <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.5" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.12" />
-    <PackageReference Include="Snippets.SizeCatalog" Version="[$(SizeCatalogVersion)]" />
+    <ProjectReference Include="../SizeCatalog/SizeCatalog.csproj" />
     <PackageReference Include="Meziantou.Analyzer" Version="3.0.342" PrivateAssets="all" />
     <InternalsVisibleTo Include="Viewer.Tests" />
   </ItemGroup>

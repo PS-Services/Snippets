@@ -144,9 +144,12 @@ public partial class MainWindow
             view.Workers.Value = count;
         }
 
-        [McpServerTool(Name = "new_scan"), Description("Start a background scan into a new or empty database. Scope folder or drive requires a host path. Scope system scans all local roots. Poll viewer_status.")]
-        public Task<string> Scan(string scope, string? path = null, string? database = null, int workers = 4) => Action(() =>
+        [McpServerTool(Name = "new_scan"), Description("Start a background scan. Set replaceRoots=true and specify a database to replace its saved roots and scan results. Scope folder or drive requires a host path. Scope system scans all local roots. Poll viewer_status.")]
+        public Task<string> Scan(string scope, string? path = null, string? database = null, int workers = 4,
+            bool replaceRoots = false) => Action(() =>
         {
+            if (replaceRoots && string.IsNullOrWhiteSpace(database))
+                throw new ArgumentException("Specify the catalog to replace.", nameof(database));
             SetWorkers(workers);
             var db = Path.GetFullPath(database ?? view.inventory?.Database ?? view.defaultPath);
             if (Directory.Exists(db)) db = Path.Combine(db, "SizeCatalog.sqlite");
@@ -158,7 +161,7 @@ public partial class MainWindow
                 "system" when path == null => new ScanRequest(db, workers),
                 _ => throw new ArgumentException("Use folder with path, drive with exact root, or system without path.", nameof(scope)),
             };
-            return view.StartScan(request);
+            return view.StartScan(request with { ReplaceRoots = replaceRoots });
         }, true);
 
         [McpServerTool(Name = "refresh"), Description("Rescan all original roots (scope all), or a visible device or folder (scope device/folder and exact path). Removes missing catalog records. Poll viewer_status.")]
